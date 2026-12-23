@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>داشبورد شخصی | سیستم من</title>
+  <meta name="description" content="داشبورد شخصی محلی برای برنامه روزانه، بانک کار وقت‌های خالی، کف‌های هفتگی و مرور هفته">
+  <meta name="theme-color" content="#1d1b36">
+  <meta name="color-scheme" content="light dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="داشبورد من">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("personal-os-theme");
+        if (saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">پرش به محتوای اصلی</a>
+  <div id="storageWarning" class="storage-warning" role="alert" hidden>
+    ذخیره‌سازی مرورگر در حال حاضر در دسترس نیست؛ داده‌ها فقط تا بسته‌شدن این صفحه نگه داشته می‌شوند. اگر در حالت ناشناس هستید یا حافظه مرورگر پر است، از دکمه «خروجی پشتیبان» نسخه بگیرید.
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" focusable="false">
+            <defs>
+              <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#3b86f4"/>
+                <stop offset="1" stop-color="#0f4bb8"/>
+              </linearGradient>
+            </defs>
+            <rect width="48" height="48" rx="14" fill="url(#brandGrad)"/>
+            <rect x="12" y="11" width="24" height="26" rx="5" fill="#ffffff" fill-opacity=".95"/>
+            <rect x="16" y="16" width="10" height="2.6" rx="1.3" fill="#1d63d8"/>
+            <rect x="16" y="21" width="16" height="2.2" rx="1.1" fill="#c9d9f2"/>
+            <rect x="16" y="25.5" width="12" height="2.2" rx="1.1" fill="#c9d9f2"/>
+            <circle cx="33" cy="33" r="6.5" fill="#0f7a4a" stroke="#ffffff" stroke-width="1.6"/>
+            <path d="M30.2 33.1l1.9 1.9 3.3-3.5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1>داشبورد شخصی من</h1>
+          <p>برنامه هفتگی، مطالعه، عادت‌ها و کارکرد</p>
+        </div>
+      </div>
+      <div class="topbar-side">
+        <span id="todayDate" class="pill pill-date">—</span>
+        <span id="examCountdown" class="pill pill-strong">—</span>
+        <a class="theme-btn" href="help.html">راهنما</a>
+        <button type="button" id="themeToggle" class="theme-btn" aria-pressed="false"><svg class="theme-icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="theme-icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span id="themeToggleLabel">حالت شب</span></button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="quick-nav" aria-label="بخش‌های داشبورد">
+    <div class="quick-nav-inner">
+      <a href="#today" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>امروز</span></a>
+      <a href="#plan" data-tab="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 10h18M8 2v4M16 2v4"/></svg><span>برنامه</span></a>
+      <a href="#study" data-tab="study"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>مطالعه</span></a>
+      <a href="#talks" data-tab="talks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>گفتگو</span></a>
+      <a href="#report" data-tab="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>گزارش</span></a>
+      <a href="#work" data-tab="work"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg><span>کارکرد</span></a>
+    </div>
+  </nav>
+
+  <main class="container" id="mainContent" tabindex="-1">
+    <section class="grid-2" id="todayCard" data-view="today">
+      <article class="card highlight">
+        <h2><span class="h-ico ico-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg></span><span id="dayMode">امروز</span></h2>
+        <p id="dayModeDesc" class="muted">—</p>
+
+        <div class="now-block">
+          <div class="now-head">
+            <span class="label">الان در برنامه</span>
+            <span class="live-dot" aria-hidden="true"></span>
+          </div>
+          <strong id="nowBlock">—</strong>
+          <span id="nowRange" class="now-range"></span>
+        </div>
+        <p class="next-block"><span class="label">بعدی:</span> <span id="nextBlock">—</span></p>
+
+        <div id="welcomeBox" class="welcome" hidden>
+          <strong>تازه شروع می‌کنی؟</strong>
+          <span class="muted">برنامه‌ای که می‌بینی نمونه است.</span>
+          <div class="row wrap">
+            <button type="button" id="blankPlanBtn" class="btn primary">شروع با برنامه خالی</button>
+            <button type="button" id="keepSampleBtn" class="btn">همین نمونه</button>
+            <a class="btn" href="help.html">راهنما</a>
+          </div>
+          <span class="muted">کدام بخش‌ها را لازم داری؟</span>
+          <div class="row wrap">
+            <label class="check-line"><input type="checkbox" data-show="work" checked> کارکرد (ورود و خروج)</label>
+            <label class="check-line"><input type="checkbox" data-show="partner" checked> همراه و گفتگو</label>
+          </div>
+          <span class="hint">داده دستگاه دیگری داری؟ در تب «گزارش» دکمه «بازیابی پشتیبان» را بزن.</span>
+        </div>
+
+        <div class="next-step">
+          <div><strong id="nextStepText"></strong><span id="nextStepHours" class="muted"></span><span id="resumeText" class="resume" hidden></span></div>
+          <div class="start-row" role="group" aria-label="شروع مطالعه">
+            <button type="button" class="btn primary" data-start="30">۳۰ دقیقه</button>
+            <button type="button" class="btn" data-start="60">۶۰</button>
+            <button type="button" class="btn" data-start="90">۹۰</button>
+          </div>
+          <a class="hint" href="#study">کار دیگری از بانک کار</a>
+        </div>
+        <div id="backupReminder" class="row wrap backup-reminder" hidden>
+          <span id="backupText"></span><span class="spacer"></span>
+          <button type="button" id="backupNow" class="btn">پشتیبان بگیر</button>
+        </div>
+
+        <div id="attendanceBox" class="row wrap">
+          <span id="attendanceState" class="muted"></span>
+          <span class="spacer"></span>
+          <button type="button" id="attendanceNormal" class="btn primary">حضور عادی</button>
+          <button type="button" id="attendanceOther" class="btn">دیر / مرخصی</button>
+        </div>
+
+        <div class="couple-box">
+          <button type="button" id="coupleBtn" class="btn" aria-expanded="false" aria-controls="couplePanel">وقت دیدار پیش آمد</button>
+          <div id="couplePanel" class="row wrap" hidden>
+            <label class="field grow">کدام بلوک امروز را آزاد کنم؟<select id="coupleBlock"></select></label>
+            <button type="button" id="coupleConfirm" class="btn primary">آزاد کن</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2><span class="h-ico ico-indigo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/></svg></span>تایمر تمرکز</h2>
+        <p class="muted">برای وقت‌های خالی. پیش از رفتن، بنویس از کجا ادامه بدهی.</p>
+        <label class="field">دفعه بعد از کجا ادامه بدهم؟<input id="resumeNote" type="text" maxlength="160" autocomplete="off"></label>
+        <div class="timer-ring-wrap">
+          <svg class="timer-ring" viewBox="0 0 160 160" aria-hidden="true">
+            <circle class="ring-track" cx="80" cy="80" r="72"></circle>
+            <circle id="timerRingFg" class="ring-fg" cx="80" cy="80" r="72"></circle>
+          </svg>
+          <div class="timer-center">
+            <div class="timer-display" id="timerDisplay" role="timer" aria-label="زمان باقی‌مانده تایمر">۳۰:۰۰</div>
+            <div class="timer-status" id="timerStatus" aria-live="polite">آماده</div>
+          </div>
+        </div>
+        <p id="timerEnd" class="timer-end" hidden></p>
+        <div class="segmented timer-presets" role="group" aria-label="مدت تایمر">
+          <button type="button" class="chip timer-preset active" data-min="30" aria-pressed="true">۳۰ دقیقه</button>
+          <button type="button" class="chip timer-preset" data-min="60" aria-pressed="false">۶۰ دقیقه</button>
+          <button type="button" class="chip timer-preset" data-min="90" aria-pressed="false">۹۰ دقیقه</button>
+        </div>
+        <details class="settings"><summary>مدت دلخواه</summary>
+        <div class="row center-row wrap custom-timer-row">
+          <label class="sr-only" for="customTimerInput">مدت سفارشی تایمر به دقیقه</label>
+          <input id="customTimerInput" type="text" inputmode="numeric" autocomplete="off" placeholder="دقیقه سفارشی؛ مثلاً ۴۵" aria-label="مدت سفارشی تایمر به دقیقه">
+          <button type="button" id="customTimerBtn" class="btn">تنظیم تایمر سفارشی</button>
+        </div>
+        </details>
+        <label class="field timer-subject">زمان تایمر ثبت شود برای:
+          <select id="timerSubject"><option value="">هیچ‌کدام</option><option value="cfa" selected data-text="{main}">آزمون اصلی</option><option value="phd" data-text="{second}">آزمون دوم</option><option value="free">مطالعه آزاد</option></select>
+        </label>
+        <div class="row center-row">
+          <button type="button" id="timerToggle" class="btn primary btn-lg">شروع</button>
+          <button type="button" id="timerReset" class="btn">تنظیم مجدد</button>
+        </div>
+        <p class="hint timer-hint">شمارش با ساعت واقعی است؛ اگر صفحه رفرش یا بسته شود، تایمر از همان‌جا ادامه می‌دهد. با دادن اجازه اعلان به مرورگر، پایان تایمر در تب پس‌زمینه هم اطلاع داده می‌شود.</p>
+      </article>
+    </section>
+
+    <section class="grid-2 grid-top" data-view="today">
+      <article class="card section-anchor">
+        <h2><span class="h-ico ico-green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>لاگ دو دقیقه‌ای</h2>
+        <p class="muted">فقط تیک بزن. یک ساعت مطالعه ثبت‌شده خودش تیک می‌خورد.</p>
+        <div class="segmented" role="group" aria-label="روز لاگ">
+          <button type="button" class="chip active" data-log-day="0" aria-pressed="true">امروز</button>
+          <button type="button" class="chip" data-log-day="1" aria-pressed="false">دیروز</button>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" data-log="sleep"> دیشب حداقل ۷ ساعت خوابیدم</label>
+          <label><input type="checkbox" data-log="phdDeep"> <span data-text="یک بلوک عمیق {second} انجام شد">یک بلوک عمیق انجام شد</span></label>
+          <label><input type="checkbox" data-log="cfa"> <span data-text="یک جلسه {main} انجام شد">یک جلسه مطالعه انجام شد</span></label>
+          <label><input type="checkbox" data-log="sport"> جلسه ورزش انجام شد</label>
+          <label><input type="checkbox" data-log="fiancee"> <span data-text="دیدار/تماس معنادار با {partner} داشتم">دیدار/تماس معنادار داشتم</span></label>
+          <label><input type="checkbox" data-log="recovery"> یک بازه ریکاوری واقعی بدون درس داشتم</label>
+        </div>
+        <h3>انرژی</h3>
+        <div class="segmented energy-row" id="energyRow" role="group" aria-label="سطح انرژی امروز">
+          <button type="button" class="chip energy-btn" data-energy="1" aria-pressed="false" aria-label="انرژی ۱، خیلی خسته">۱<br><small>خیلی خسته</small></button>
+          <button type="button" class="chip energy-btn" data-energy="2" aria-pressed="false" aria-label="انرژی ۲">۲</button>
+          <button type="button" class="chip energy-btn" data-energy="3" aria-pressed="false" aria-label="انرژی ۳، متوسط">۳<br><small>متوسط</small></button>
+          <button type="button" class="chip energy-btn" data-energy="4" aria-pressed="false" aria-label="انرژی ۴">۴</button>
+          <button type="button" class="chip energy-btn" data-energy="5" aria-pressed="false" aria-label="انرژی ۵، پرانرژی">۵<br><small>پرانرژی</small></button>
+        </div>
+        <p class="hint">برای پاک‌کردن انتخاب انرژی، دوباره روی همان شماره بزن.</p>
+      </article>
+
+      <article class="card section-anchor" id="scheduleCard">
+        <h2><span class="h-ico ico-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="9" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="9" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg></span>برنامه امروز</h2>
+        <p class="muted">برای تغییر، از تب «برنامه» استفاده کن.</p>
+        <button type="button" id="pastToggle" class="link-btn" aria-expanded="false" aria-controls="scheduleList" hidden></button>
+        <ol id="scheduleList" class="schedule"></ol>
+      </article>
+    </section>
+
+    <section class="card section-anchor" id="plannerSection" data-view="plan">
+      <div class="section-head">
+        <div>
+          <h2><span class="h-ico ico-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 10h18M8 2v4M16 2v4"/></svg></span>برنامه‌ریزی هفته</h2>
+          <p class="muted">برای تغییر، روی هر بلوک بزن. نقطه کنار روز یعنی آن تاریخ برنامه مخصوص دارد.</p>
+        </div>
+        <button type="button" id="sampleBtn" class="btn" hidden>برگرداندن برنامه نمونه</button>
+        <button type="button" id="addBlockBtn" class="btn primary">+ بلوک تازه</button>
+      </div>
+      <div class="segmented" role="group" aria-label="انتخاب هفته">
+        <button type="button" class="chip active" data-week="0" aria-pressed="true">این هفته</button>
+        <button type="button" class="chip" data-week="1" aria-pressed="false">هفته بعد</button>
+      </div>
+      <div id="planDays" class="plan-days" role="group" aria-label="انتخاب روز"></div>
+      <div class="row wrap">
+        <strong id="planDayTitle"></strong>
+        <span class="spacer"></span>
+        <button type="button" id="planRevert" class="btn" hidden>برگشت به الگو</button>
+      </div>
+      <div id="backlogBox" class="backlog-box" hidden>
+        <h3>منتظر زمان</h3>
+        <ul id="backlogList" class="tasks"></ul>
+      </div>
+      <ul id="planList" class="plan-list"></ul>
+      <dialog id="blockDialog" class="dialog" aria-labelledby="blockDialogTitle">
+        <form id="blockForm">
+          <h3 id="blockDialogTitle">بلوک تازه</h3>
+          <label class="field">عنوان<input id="blockTitle" type="text" maxlength="120" autocomplete="off" required></label>
+          <div class="field-row">
+            <label class="field">از<input id="blockStart" type="time" required></label>
+            <label class="field">تا<input id="blockEnd" type="time" required></label>
+            <label class="field">نوع<select id="blockType"></select></label>
+          </div>
+          <label class="field">توضیح (اختیاری)<input id="blockDesc" type="text" maxlength="300" autocomplete="off"></label>
+          <label class="check-line"><input type="checkbox" id="planRepeat"> هر هفته در همین روز تکرار شود</label>
+          <p id="blockError" class="form-error" role="alert" hidden>عنوان را بنویس و ساعت پایان را بعد از شروع بگذار.</p>
+          <div class="row wrap">
+            <button type="submit" id="blockSubmit" class="btn primary">افزودن بلوک</button>
+            <button type="button" id="blockCancel" class="btn">انصراف</button>
+            <span class="spacer"></span>
+            <button type="button" id="blockLater" class="btn" hidden>بعداً</button>
+            <button type="button" id="blockDelete" class="btn danger" hidden>حذف</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <section class="card section-anchor" id="studySection" data-view="study">
+      <h2><span class="h-ico ico-indigo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg></span>ساعت مطالعه</h2>
+      <p class="muted">تایمر خودکار ثبت می‌کند؛ مطالعه بدون تایمر را دستی اضافه کن.</p>
+      <div id="studyStats" class="report-kpis study-kpis"></div>
+      <p id="cfaPace" class="hint"></p>
+      <div class="row wrap add-task">
+        <label class="field">روز<select id="studyDay"></select></label>
+        <label class="field">درس<select id="studySubject"><option value="cfa" data-text="{main}">آزمون اصلی</option><option value="phd" data-text="{second}">آزمون دوم</option><option value="free">مطالعه آزاد</option></select></label>
+        <button type="button" class="btn" data-study="30">+ ۳۰ دقیقه</button>
+        <button type="button" class="btn" data-study="60">+ ۶۰ دقیقه</button>
+        <button type="button" class="btn" data-study="-30">− ۳۰ دقیقه</button>
+      </div>
+      <h3>کسری و جبران</h3>
+      <p class="hint">کسری هر هفته تمام‌شده روی هم جمع می‌شود و مطالعه بیش از هدف آن را کم می‌کند. تغییر هدف، هفته‌های قبل را هم دوباره حساب می‌کند.</p>
+      <div id="debtBox"></div>
+      <details class="settings">
+        <summary>نام‌ها و مبحث‌ها</summary>
+        <div class="row wrap">
+          <label class="field">نام درس یا آزمون اصلی<input id="name-main" type="text" maxlength="30" autocomplete="off"></label>
+          <label class="field">نام درس دوم<input id="name-second" type="text" maxlength="30" autocomplete="off"></label>
+          <label class="field">همراه (مثلاً همسر)<input id="name-partner" type="text" maxlength="30" autocomplete="off"></label>
+          <label class="field">محل یا نوع کار<input id="name-work" type="text" maxlength="30" autocomplete="off"></label>
+          <label class="check-line"><input type="checkbox" data-show="work" checked> تب کارکرد</label>
+          <label class="check-line"><input type="checkbox" data-show="partner" checked> همراه و گفتگو</label>
+          <label class="field wide">مبحث‌های درس اصلی (هر خط یکی)<textarea id="topicNames" rows="6" dir="auto"></textarea></label>
+        </div>
+      </details>
+      <details class="settings">
+        <summary>تنظیم هدف‌ها و تاریخ آزمون‌ها</summary>
+        <div class="row wrap">
+          <label class="field"><span data-text="ساعت {main} در هفته">ساعت آزمون اصلی در هفته</span><input id="cfaWeeklyHours" type="number" min="1"></label>
+          <label class="field"><span data-text="کل ساعت {main}">کل ساعت آزمون اصلی</span><input id="cfaTotalHours" type="number" min="1"></label>
+          <label class="field"><span data-text="ساعت {second} در هفته">ساعت آزمون دوم در هفته</span><input id="phdWeeklyHours" type="number" min="1"></label>
+          <fieldset class="field jalali" id="examCfa">
+            <legend data-text="تاریخ {main}">تاریخ آزمون اصلی</legend>
+            <div><select data-part="day" aria-label="روز"></select><select data-part="month" aria-label="ماه"></select><select data-part="year" aria-label="سال"></select></div>
+          </fieldset>
+          <fieldset class="field jalali" id="examPhd">
+            <legend data-text="تاریخ {second}">تاریخ آزمون دوم</legend>
+            <div><select data-part="day" aria-label="روز"></select><select data-part="month" aria-label="ماه"></select><select data-part="year" aria-label="سال"></select></div>
+          </fieldset>
+        </div>
+        <h3>کف‌های هفتگی</h3>
+        <div id="targetInputs" class="row wrap"></div>
+      </details>
+    </section>
+
+    <section class="card section-anchor" id="talksSection" data-view="talks">
+      <h2><span class="h-ico ico-rose" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>موضوعاتی که باید با هم به جمع‌بندی برسیم</h2>
+      <p class="muted">پیش از دیدار، یکی را برای صحبت انتخاب کنید.</p>
+      <ul id="talkList" class="tasks"></ul>
+      <button type="button" id="talkSuggest" class="btn">افزودن چند موضوع پیشنهادی</button>
+      <form id="talkForm" class="row wrap add-task">
+        <input id="talkText" type="text" maxlength="120" placeholder="موضوع تازه" aria-label="موضوع تازه" autocomplete="off" required>
+        <button type="submit" class="btn primary">افزودن موضوع</button>
+      </form>
+    </section>
+
+    <section class="card section-anchor" id="topicsSection" data-view="study">
+      <div class="section-head">
+        <h2 data-text="مبحث‌های {main}">مبحث‌های آزمون اصلی</h2>
+        <span id="topicProgress" class="pill pill-soft"></span>
+      </div>
+      <p id="topicPace" class="hint"></p>
+      <ul id="topicList" class="topics"></ul>
+    </section>
+
+    <section class="card section-anchor" id="taskBank" data-view="study">
+      <div class="section-head">
+        <div>
+          <h2><span class="h-ico ico-violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span>بانک کار وقت‌های خالی</h2>
+          <p class="muted">شب قبل آماده کن، سر وقت خالی فقط مدت را انتخاب کن و شروع کن. <span data-text="کارهای {main} اول می‌آیند.">کارهای آزمون اصلی اول می‌آیند.</span></p>
+        </div>
+        <div class="head-side">
+          <div class="segmented" id="taskFilters" role="group" aria-label="فیلتر مدت کار">
+            <button type="button" class="chip task-filter active" data-dur="30" aria-pressed="true">۳۰ دقیقه</button>
+            <button type="button" class="chip task-filter" data-dur="60" aria-pressed="false">۶۰ دقیقه</button>
+            <button type="button" class="chip task-filter" data-dur="90" aria-pressed="false">۹۰ دقیقه</button>
+            <button type="button" class="chip task-filter" data-dur="all" aria-pressed="false">همه</button>
+          </div>
+          <div id="tasksDoneToday" class="done-count">امروز ۰ کار از بانک انجام شده</div>
+        </div>
+      </div>
+      <div class="task-search-row">
+        <label class="sr-only" for="taskSearch">جست‌وجو در بانک کار</label>
+        <input id="taskSearch" type="search" placeholder="جست‌وجو در کارها؛ مثلاً فلش‌کارت یا مرور…" aria-label="جست‌وجو در بانک کار" autocomplete="off">
+      </div>
+      <ul id="taskList" class="tasks"></ul>
+      <form id="addTaskForm" class="row wrap add-task">
+        <input id="taskText" type="text" placeholder="کار شخصی خودت را اضافه کن؛ مثلاً: حل تست مبحث X" aria-label="متن کار شخصی" maxlength="160" autocomplete="off" required>
+        <select id="taskDur" aria-label="مدت کار">
+          <option value="30">۳۰ دقیقه</option>
+          <option value="60">۶۰ دقیقه</option>
+          <option value="90">۹۰ دقیقه</option>
+        </select>
+        <button type="submit" class="btn primary">افزودن به بانک کار</button>
+      </form>
+    </section>
+
+    <section class="card section-anchor" id="floorsSection" data-view="report">
+      <div class="section-head">
+        <div>
+          <h2><span class="h-ico ico-rose" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>کف‌های هفتگی من</h2>
+          <p class="muted">خودکار از لاگ روزها و ساعت مطالعه حساب می‌شود. اگر دو هفته پشت سر هم خط قرمزها قرمز ماندند، <span data-text="اول حجم {second} را کم کن.">اول حجم درس دوم را کم کن.</span></p>
+        </div>
+        <span id="weekLabel" class="pill pill-soft">هفته جاری</span>
+      </div>
+      <div id="redlineSummary" class="redline-summary" role="status">خط قرمزها — ورزش ۰ از ۳ • دیدار ۰ از ۲</div>
+      <div id="floorsGrid" class="floors"></div>
+    </section>
+
+    <section class="card section-anchor" id="reportSection" data-view="report">
+      <div class="section-head">
+        <div>
+          <h2><span class="h-ico ico-amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>گزارش ۳۰ روز اخیر</h2>
+          <p class="muted">فقط روزهایی که لاگ روزانه‌شان ثبت شده در درصدها حساب می‌شوند؛ هدف این است که روند واقعی را ببینی، نه قضاوت یک روز.</p>
+        </div>
+        <span id="reportDaysPill" class="pill pill-soft">۰ روز ثبت‌شده</span>
+      </div>
+      <div id="reportKpis" class="report-kpis"></div>
+      <div class="trend-box">
+        <div class="trend-head">
+          <h3>روند ۷ روز اخیر</h3>
+          <span class="trend-legend">ارتفاع میله = انرژی روز (از ۵) • ستون رنگی = امروز</span>
+        </div>
+        <div id="reportTrend" class="trend" role="list" aria-label="روند انرژی هفت روز اخیر"></div>
+      </div>
+      <h3 class="sub-head">پایبندی به عادت‌های اصلی</h3>
+      <div id="reportHabits" class="report-habits"></div>
+    </section>
+
+    <section class="card section-anchor" id="reviewSection" data-view="report">
+      <h2><span class="h-ico ico-teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>مرور هفتگی جمعه، ۲۰ دقیقه</h2>
+      <p class="muted">فقط سه سؤال: چه چیزی سبز بود؟ کدام کف قرمز شد؟ هفته بعد دقیقاً چه چیزی را کم یا جابه‌جا می‌کنم؟</p>
+      <textarea id="weeklyNote" rows="6" aria-label="یادداشت مرور هفته" placeholder="با دکمه «قالب مرور هفته» شروع کن، یا مستقیم بنویس..."></textarea>
+      <div class="row wrap review-actions">
+        <span id="noteStatus" class="muted" aria-live="polite">تغییرات خودکار ذخیره می‌شوند</span>
+        <span class="spacer"></span>
+        <button type="button" id="insertTemplateBtn" class="btn primary">قالب مرور هفته</button>
+      </div>
+      <div class="data-tools">
+        <div class="data-tools-head">
+          <h3>پشتیبان‌گیری و مدیریت داده</h3>
+          <span class="muted">«ادغام» ثبت‌های دو دستگاه را کنار هم می‌گذارد؛ «بازیابی» همه چیز را جایگزین می‌کند.</span>
+        </div>
+        <div class="row wrap">
+          <button type="button" id="exportBtn" class="btn">خروجی پشتیبان (JSON)</button>
+          <button type="button" id="mergeBtn" class="btn primary">ادغام پشتیبان دستگاه دیگر</button>
+          <button type="button" id="restoreBtn" class="btn">بازیابی پشتیبان (JSON)</button>
+          <button type="button" id="shareBtn" class="btn" hidden>فرستادن به دستگاه دیگر</button>
+          <button type="button" id="undoImportBtn" class="btn" hidden>برگرداندن آخرین ادغام/بازیابی</button>
+          <input type="file" id="restoreInput" accept="application/json,.json,text/plain,.txt" hidden>
+        </div>
+      </div>
+    </section>
+
+    <section class="card section-anchor" id="workSection" data-view="work">
+      <h2><span class="h-ico ico-amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg></span>ثبت کارکرد</h2>
+      <p class="muted">برای دیر رسیدن، خروج زودتر یا مرخصی، روز را انتخاب کن و ثبت کن. ثبت روزهای قبل هم ممکن است.</p>
+      <p id="serviceSummary" class="pill pill-soft"></p>
+      <form id="workForm" class="work-form">
+        <fieldset class="field jalali" id="workDate">
+          <legend>تاریخ</legend>
+          <div><select data-part="day" aria-label="روز"></select><select data-part="month" aria-label="ماه"></select><select data-part="year" aria-label="سال"></select></div>
+        </fieldset>
+        <label class="field">وضعیت<select id="workStatus"><option value="present">حاضر</option><option value="leave">مرخصی روزانه</option><option value="sick">استعلاجی</option><option value="mission">مأموریت</option><option value="holiday">تعطیل رسمی</option><option value="absent">غیبت</option></select></label>
+        <label class="field">ساعت ورود<input id="workIn" type="time"></label>
+        <label class="field">ساعت خروج<input id="workOut" type="time"></label>
+        <label class="field">مرخصی ساعتی (دقیقه)<input id="workLeave" type="number" min="0" max="1440" step="5"></label>
+        <label class="field wide">یادداشت (اختیاری)<input id="workNote" type="text" maxlength="200" autocomplete="off"></label>
+        <div class="row wrap wide">
+          <button type="submit" id="workSubmit" class="btn primary">ثبت</button>
+          <button type="button" id="workDelete" class="btn danger">حذف ثبت این روز</button>
+        </div>
+      </form>
+      <details class="settings">
+        <summary>ساعت رسمی، تاریخ پایان و سهمیه مرخصی</summary>
+        <div class="row wrap">
+          <label class="field">شروع<input id="dutyStart" type="time"></label>
+          <label class="field">پایان<input id="dutyEnd" type="time"></label>
+          <label class="field">سهمیه مرخصی (روز)<input id="leaveQuota" type="number" min="0"></label>
+          <fieldset class="field jalali" id="dutyUntil">
+            <legend data-text="آخرین روز {work}">تاریخ پایان</legend>
+            <div><select data-part="day" aria-label="روز"></select><select data-part="month" aria-label="ماه"></select><select data-part="year" aria-label="سال"></select></div>
+          </fieldset>
+          <button type="button" id="dutyUntilClear" class="btn">بدون تاریخ پایان</button>
+        </div>
+      </details>
+    </section>
+
+    <section class="card section-anchor" id="monthSection" data-view="work">
+      <div class="section-head">
+        <h2><span class="h-ico ico-teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>گزارش ماه</h2>
+        <div class="row month-nav">
+          <button type="button" class="btn" data-month="-1">ماه قبل</button>
+          <strong id="monthTitle"></strong>
+          <button type="button" class="btn" data-month="1">ماه بعد</button>
+        </div>
+      </div>
+      <div id="monthStats" class="report-kpis study-kpis"></div>
+      <p id="monthExtra" class="muted"></p>
+      <p id="monthStudy" class="muted"></p>
+      <ul id="workList" class="plan-list"></ul>
+    </section>
+
+    <p class="footer-note">داده‌ها روی همین مرورگر ذخیره می‌شوند. برای دستگاه تازه «بازیابی» و برای دستگاهی که ثبت‌های خودش را دارد «ادغام» را بزن.</p>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastAction" class="toast-action" hidden></button></div>
+
+  <script src="plan-data.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+  <script src="planner.js"></script>
+  <script src="work.js"></script>
+  <script src="upgrade.js"></script>
+</body>
+</html>
