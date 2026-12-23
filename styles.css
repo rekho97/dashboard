@@ -1,7 +1,8 @@
+@font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 /* ---------- فونت محلی: Peyda (نسخه FaNum با اعداد فارسی) ---------- */
 :root {
   color-scheme: light;
-  --font: "Peyda FaNum", "Vazirmatn", "Segoe UI", Tahoma, Arial, sans-serif;
+  --font: "Vazirmatn", "Segoe UI", Tahoma, Arial, sans-serif;
   --bg: #f4f4f8;
   --card: #ffffff;
   --card-soft: #f8f8fb;
