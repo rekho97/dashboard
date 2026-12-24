@@ -12,6 +12,7 @@
   <script>
     (function () {
       try {
+        document.documentElement.setAttribute("data-palette", localStorage.getItem("personal-os-palette") || "unisex");
         var saved = localStorage.getItem("personal-os-theme");
         if (saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
           document.documentElement.setAttribute("data-theme", "dark");
@@ -38,8 +39,8 @@
           <svg viewBox="0 0 48 48" focusable="false">
             <defs>
               <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#3b86f4"/>
-                <stop offset="1" stop-color="#0f4bb8"/>
+                <stop offset="0" class="brand-a" stop-color="#3b86f4"/>
+                <stop offset="1" class="brand-b" stop-color="#0f4bb8"/>
               </linearGradient>
             </defs>
             <rect width="48" height="48" rx="14" fill="url(#brandGrad)"/>
@@ -92,6 +93,16 @@
         </div>
         <p class="next-block"><span class="label">بعدی:</span> <span id="nextBlock">—</span></p>
 
+        <div class="next-step">
+          <div><strong id="nextStepText"></strong><span id="nextStepHours" class="muted"></span><span id="catchUp" class="muted"></span><span id="resumeText" class="resume" hidden></span></div>
+          <div class="start-row" role="group" aria-label="شروع مطالعه">
+            <button type="button" class="btn primary" data-start="30">۳۰ دقیقه</button>
+            <button type="button" class="btn" data-start="60">۶۰</button>
+            <button type="button" class="btn" data-start="90">۹۰</button>
+          </div>
+          <button type="button" id="quickLog" class="btn link-btn">بدون تایمر خواندم: ثبت ۳۰ دقیقه</button>
+          <a class="hint" href="#study">کار دیگری از بانک کار</a>
+        </div>
         <div id="welcomeBox" class="welcome" hidden>
           <strong>تازه شروع می‌کنی؟</strong>
           <span class="muted">برنامه‌ای که می‌بینی نمونه است.</span>
@@ -104,19 +115,11 @@
           <div class="row wrap">
             <label class="check-line"><input type="checkbox" data-show="work" checked> کارکرد (ورود و خروج)</label>
             <label class="check-line"><input type="checkbox" data-show="partner" checked> همراه و گفتگو</label>
+            <label class="check-line"><input type="checkbox" data-show="second" checked> درس دوم</label>
           </div>
           <span class="hint">داده دستگاه دیگری داری؟ در تب «گزارش» دکمه «بازیابی پشتیبان» را بزن.</span>
         </div>
 
-        <div class="next-step">
-          <div><strong id="nextStepText"></strong><span id="nextStepHours" class="muted"></span><span id="resumeText" class="resume" hidden></span></div>
-          <div class="start-row" role="group" aria-label="شروع مطالعه">
-            <button type="button" class="btn primary" data-start="30">۳۰ دقیقه</button>
-            <button type="button" class="btn" data-start="60">۶۰</button>
-            <button type="button" class="btn" data-start="90">۹۰</button>
-          </div>
-          <a class="hint" href="#study">کار دیگری از بانک کار</a>
-        </div>
         <div id="backupReminder" class="row wrap backup-reminder" hidden>
           <span id="backupText"></span><span class="spacer"></span>
           <button type="button" id="backupNow" class="btn">پشتیبان بگیر</button>
@@ -184,13 +187,7 @@
           <button type="button" class="chip active" data-log-day="0" aria-pressed="true">امروز</button>
           <button type="button" class="chip" data-log-day="1" aria-pressed="false">دیروز</button>
         </div>
-        <div class="checks">
-          <label><input type="checkbox" data-log="sleep"> دیشب حداقل ۷ ساعت خوابیدم</label>
-          <label><input type="checkbox" data-log="phdDeep"> <span data-text="یک بلوک عمیق {second} انجام شد">یک بلوک عمیق انجام شد</span></label>
-          <label><input type="checkbox" data-log="cfa"> <span data-text="یک جلسه {main} انجام شد">یک جلسه مطالعه انجام شد</span></label>
-          <label><input type="checkbox" data-log="sport"> جلسه ورزش انجام شد</label>
-          <label><input type="checkbox" data-log="fiancee"> <span data-text="دیدار/تماس معنادار با {partner} داشتم">دیدار/تماس معنادار داشتم</span></label>
-          <label><input type="checkbox" data-log="recovery"> یک بازه ریکاوری واقعی بدون درس داشتم</label>
+        <div id="logChecks" class="checks">
         </div>
         <h3>انرژی</h3>
         <div class="segmented energy-row" id="energyRow" role="group" aria-label="سطح انرژی امروز">
@@ -235,6 +232,12 @@
         <ul id="backlogList" class="tasks"></ul>
       </div>
       <ul id="planList" class="plan-list"></ul>
+      <details class="settings">
+        <summary>کپی این روز به روزهای دیگر</summary>
+        <p class="hint">برنامه هفتگی روزهای انتخاب‌شده با برنامه همین روز جایگزین می‌شود (قابل بازگرداندن).</p>
+        <div id="copyDays" class="row wrap"></div>
+        <button type="button" id="copyDayBtn" class="btn">کپی کن</button>
+      </details>
       <dialog id="blockDialog" class="dialog" aria-labelledby="blockDialogTitle">
         <form id="blockForm">
           <h3 id="blockDialogTitle">بلوک تازه</h3>
@@ -245,8 +248,8 @@
             <label class="field">نوع<select id="blockType"></select></label>
           </div>
           <label class="field">توضیح (اختیاری)<input id="blockDesc" type="text" maxlength="300" autocomplete="off"></label>
-          <label class="check-line"><input type="checkbox" id="planRepeat"> هر هفته در همین روز تکرار شود</label>
-          <p id="blockError" class="form-error" role="alert" hidden>عنوان را بنویس و ساعت پایان را بعد از شروع بگذار.</p>
+          <label class="check-line"><input type="checkbox" id="planRepeat" checked> هر هفته (برای فقط همین تاریخ، تیک را بردار)</label>
+          <p id="blockError" class="form-error" role="alert" hidden>عنوان را بنویس و ساعت پایان را بعد از شروع بگذار. برنامه‌ای که از نیمه‌شب می‌گذرد را دو بلوک کن.</p>
           <div class="row wrap">
             <button type="submit" id="blockSubmit" class="btn primary">افزودن بلوک</button>
             <button type="button" id="blockCancel" class="btn">انصراف</button>
@@ -282,6 +285,7 @@
           <label class="field">محل یا نوع کار<input id="name-work" type="text" maxlength="30" autocomplete="off"></label>
           <label class="check-line"><input type="checkbox" data-show="work" checked> تب کارکرد</label>
           <label class="check-line"><input type="checkbox" data-show="partner" checked> همراه و گفتگو</label>
+          <label class="check-line"><input type="checkbox" data-show="second" checked> درس دوم</label>
           <label class="field wide">مبحث‌های درس اصلی (هر خط یکی)<textarea id="topicNames" rows="6" dir="auto"></textarea></label>
         </div>
       </details>
@@ -295,13 +299,49 @@
             <legend data-text="تاریخ {main}">تاریخ آزمون اصلی</legend>
             <div><select data-part="day" aria-label="روز"></select><select data-part="month" aria-label="ماه"></select><select data-part="year" aria-label="سال"></select></div>
           </fieldset>
-          <fieldset class="field jalali" id="examPhd">
+          <fieldset class="field jalali second-only" id="examPhd">
             <legend data-text="تاریخ {second}">تاریخ آزمون دوم</legend>
             <div><select data-part="day" aria-label="روز"></select><select data-part="month" aria-label="ماه"></select><select data-part="year" aria-label="سال"></select></div>
           </fieldset>
         </div>
-        <h3>کف‌های هفتگی</h3>
-        <div id="targetInputs" class="row wrap"></div>
+      </details>
+    </section>
+
+    <section class="card section-anchor" id="customSection" data-view="plan">
+      <h2>شخصی‌سازی</h2>
+      <p class="muted">هر تغییری همان لحظه ذخیره می‌شود.</p>
+
+      <h3>رنگ برنامه</h3>
+      <div class="palettes" role="group" aria-label="پالت رنگ">
+        <button type="button" class="chip" data-palette-pick="unisex"><span class="swatch sw-unisex" aria-hidden="true"></span>نیلی</button>
+        <button type="button" class="chip" data-palette-pick="feminine"><span class="swatch sw-feminine" aria-hidden="true"></span>تمشکی</button>
+        <button type="button" class="chip" data-palette-pick="masculine"><span class="swatch sw-masculine" aria-hidden="true"></span>اقیانوسی</button>
+      </div>
+
+      <label class="field">عنوان داشبورد<input id="dashTitle" type="text" maxlength="60" placeholder="داشبورد شخصی من" autocomplete="off"></label>
+
+      <details class="settings">
+        <summary>نوع فعالیت‌ها و رنگشان</summary>
+        <p class="hint">«درس» یعنی در تایمر و ساعت مطالعه هم بیاید.</p>
+        <ul id="typeRows" class="edit-rows"></ul>
+        <button type="button" id="typeAdd" class="btn">افزودن نوع تازه</button>
+      </details>
+
+      <details class="settings">
+        <summary>کف‌های هفتگی و لاگ روزانه</summary>
+        <ul id="habitRows" class="edit-rows"></ul>
+        <button type="button" id="habitAdd" class="btn">افزودن مورد تازه</button>
+      </details>
+
+      <details class="settings">
+        <summary>روزهای تعطیل</summary>
+        <div id="offDays" class="row wrap"></div>
+      </details>
+
+      <details class="settings">
+        <summary>برگشت به پیش‌فرض</summary>
+        <p class="hint">نوع‌ها، کف‌ها، تعطیلی‌ها و کارهای آماده حذف‌شده به حالت اول برمی‌گردند. برنامه هفتگی و ثبت‌هایت دست نمی‌خورد.</p>
+        <button type="button" id="customReset" class="btn danger">برگرداندن تنظیمات پیش‌فرض</button>
       </details>
     </section>
 
@@ -347,13 +387,15 @@
       </div>
       <ul id="taskList" class="tasks"></ul>
       <form id="addTaskForm" class="row wrap add-task">
-        <input id="taskText" type="text" placeholder="کار شخصی خودت را اضافه کن؛ مثلاً: حل تست مبحث X" aria-label="متن کار شخصی" maxlength="160" autocomplete="off" required>
+        <input id="taskText" type="text" placeholder="کار تازه؛ مثلاً: حل تست مبحث X" aria-label="متن کار شخصی" maxlength="160" autocomplete="off" required>
+        <input id="taskTag" type="text" class="task-tag" placeholder="برچسب" aria-label="برچسب کار" maxlength="32" autocomplete="off">
         <select id="taskDur" aria-label="مدت کار">
           <option value="30">۳۰ دقیقه</option>
           <option value="60">۶۰ دقیقه</option>
           <option value="90">۹۰ دقیقه</option>
         </select>
-        <button type="submit" class="btn primary">افزودن به بانک کار</button>
+        <button type="submit" id="taskSubmit" class="btn primary">افزودن به بانک کار</button>
+        <button type="button" id="taskCancel" class="btn" hidden>انصراف</button>
       </form>
     </section>
 
@@ -367,6 +409,12 @@
       </div>
       <div id="redlineSummary" class="redline-summary" role="status">خط قرمزها — ورزش ۰ از ۳ • دیدار ۰ از ۲</div>
       <div id="floorsGrid" class="floors"></div>
+    </section>
+
+    <section class="card section-anchor" id="historySection" data-view="report">
+      <h2>هفته‌های گذشته</h2>
+      <p class="muted">تا ۸ هفته اخیر؛ برای مرور و مقایسه.</p>
+      <ul id="historyList" class="history"></ul>
     </section>
 
     <section class="card section-anchor" id="reportSection" data-view="report">
@@ -474,5 +522,6 @@
   <script src="planner.js"></script>
   <script src="work.js"></script>
   <script src="upgrade.js"></script>
+  <script src="custom.js"></script>
 </body>
 </html>

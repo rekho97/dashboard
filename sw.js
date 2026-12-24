@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "personal-os-shell-v21";
+const CACHE_NAME = "personal-os-shell-v23";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -12,6 +12,7 @@ const APP_SHELL = [
   "./planner.js",
   "./work.js",
   "./upgrade.js",
+  "./custom.js",
   "./manifest.webmanifest",
   "./fonts/Vazirmatn.woff2",
   "./icons/icon.svg",

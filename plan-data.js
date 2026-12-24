@@ -10,6 +10,22 @@ const BLOCK_TYPES = {
   sleep: "خواب", other: "سایر"
 };
 const STUDY_SUBJECTS = { cfa: "CFA", phd: "دکتری", free: "مطالعه آزاد" };
+/* نوع‌ها و درس‌های پایه؛ کاربر می‌تواند نوع تازه هم بسازد */
+const BUILTIN_TYPES = Object.keys(BLOCK_TYPES);
+const BASE_TYPE_NAMES = Object.assign({}, BLOCK_TYPES);
+const BASE_SUBJECTS = Object.keys(STUDY_SUBJECTS);
+const SAFE_ID = /^[A-Za-z][A-Za-z0-9_-]{0,48}$/;
+
+/* کلیدهای درسِ یک یا چند رکورد مطالعه، به‌علاوه سه درس پایه */
+function subjectKeys() {
+  const seen = {};
+  BASE_SUBJECTS.forEach(function (k) { seen[k] = true; });
+  Array.prototype.forEach.call(arguments, function (rec) {
+    Object.keys(rec || {}).forEach(function (k) { if (SAFE_ID.test(k)) seen[k] = true; });
+  });
+  return Object.keys(seen);
+}
+
 const EXTRA_KEYS = ["settings", "plan", "backlog", "study", "talks", "work", "cfaTopics", "studyParts", "stamps"];
 
 function block(start, end, type, title, desc) {
@@ -82,8 +98,13 @@ function defaultSettings() {
     targets: {},
     names: Object.assign({}, GENERIC_NAMES),
     topics: [], // [{ id, name }]
-    show: { work: true, partner: true },
+    show: { work: true, partner: true, second: true },
     resumeNote: "", // «دفعه بعد از کجا ادامه بدهم»
+    title: "", // عنوان داشبورد؛ خالی یعنی عنوان پیش‌فرض
+    types: [], // [{ id, name, color, study }] نوع‌های تازه یا تغییر‌یافته
+    habits: null, // null یعنی کف‌های پیش‌فرض
+    offDays: [4, 5], // مطابق getDay: پنجشنبه و جمعه
+    hiddenTasks: [], // کارهای آماده‌ای که کاربر حذف کرده
     cfaWeeklyHours: 9,
     cfaTotalHours: 300,
     phdWeeklyHours: 3,
@@ -127,7 +148,7 @@ function normalizeBlock(raw) {
   if (!title || !(s >= 0 && e > s && e <= 1440)) return null;
   return {
     s: s, e: e, title: title,
-    type: Object.prototype.hasOwnProperty.call(BLOCK_TYPES, raw.type) ? raw.type : "other",
+    type: SAFE_ID.test(raw.type) ? raw.type : "other",
     desc: cleanText(raw.desc, 300)
   };
 }
@@ -155,9 +176,35 @@ function normalizeExtras(raw, next) {
       });
     }
     if (obj(src.show)) {
-      next.settings.show = { work: src.show.work !== false, partner: src.show.partner !== false };
+      next.settings.show = { work: src.show.work !== false, partner: src.show.partner !== false, second: src.show.second !== false };
     }
     next.settings.resumeNote = cleanText(src.resumeNote, 160);
+    next.settings.title = cleanText(src.title, 60);
+    if (Array.isArray(src.types)) {
+      next.settings.types = src.types.filter(function (t) { return obj(t) && SAFE_ID.test(t.id); }).map(function (t) {
+        return {
+          id: t.id, name: cleanText(t.name, 30),
+          color: /^#[0-9a-fA-F]{6}$/.test(t.color) ? t.color : "", study: t.study === true
+        };
+      }).slice(0, 40);
+    }
+    if (Array.isArray(src.habits)) {
+      next.settings.habits = src.habits.filter(function (h) {
+        return obj(h) && SAFE_ID.test(h.id) && cleanText(h.label, 60);
+      }).map(function (h) {
+        return {
+          id: h.id, label: cleanText(h.label, 60), hint: cleanText(h.hint, 100),
+          target: Math.max(1, Math.min(7, Math.round(Number(h.target)) || 1)),
+          redline: h.redline === true, unit: cleanText(h.unit, 12) || "بار"
+        };
+      }).slice(0, 20);
+    }
+    if (Array.isArray(src.offDays)) {
+      next.settings.offDays = [0, 1, 2, 3, 4, 5, 6].filter(function (d) { return src.offDays.indexOf(d) !== -1; });
+    }
+    if (Array.isArray(src.hiddenTasks)) {
+      next.settings.hiddenTasks = src.hiddenTasks.filter(function (id) { return SAFE_ID.test(id); }).slice(0, 100);
+    }
     if (Array.isArray(src.topics)) {
       next.settings.topics = src.topics.filter(function (t) {
         return obj(t) && /^[A-Za-z0-9_-]+$/.test(t.id) && cleanText(t.name, 80);
@@ -208,7 +255,7 @@ function normalizeExtras(raw, next) {
       next.backlog.push({
         id: /^[A-Za-z0-9_-]+$/.test(item.id) ? item.id : newId("b"),
         title: title,
-        type: Object.prototype.hasOwnProperty.call(BLOCK_TYPES, item.type) ? item.type : "other",
+        type: SAFE_ID.test(item.type) ? item.type : "other",
         desc: cleanText(item.desc, 300),
         minutes: Math.max(0, Math.min(1440, Math.round(Number(item.minutes) || 0))),
         from: dayRe.test(item.from) ? item.from : ""
@@ -220,7 +267,7 @@ function normalizeExtras(raw, next) {
     Object.keys(raw.study).forEach(function (day) {
       if (!dayRe.test(day) || !obj(raw.study[day])) return;
       const entry = {};
-      Object.keys(STUDY_SUBJECTS).forEach(function (k) {
+      subjectKeys(raw.study[day]).forEach(function (k) {
         entry[k] = Math.max(0, Math.min(1440, Math.round(Number(raw.study[day][k]) || 0)));
       });
       next.study[day] = entry;
@@ -258,7 +305,7 @@ function normalizeExtras(raw, next) {
         const part = raw.studyParts[day][device];
         if (!/^[A-Za-z0-9-]+$/.test(device) || !obj(part)) return;
         const entry = {};
-        Object.keys(STUDY_SUBJECTS).forEach(function (k) {
+        subjectKeys(part).forEach(function (k) {
           entry[k] = Math.max(-1440, Math.min(1440, Math.round(Number(part[k]) || 0)));
         });
         if (!next.studyParts[day]) next.studyParts[day] = {};

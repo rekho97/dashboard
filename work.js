@@ -229,7 +229,8 @@ function studyLedger(subject, targetHours) {
 function renderDebt() {
   const box = $("debtBox");
   box.innerHTML = "";
-  [["phd", state.settings.phdWeeklyHours], ["cfa", state.settings.cfaWeeklyHours]].forEach(function (pair) {
+  [["phd", state.settings.phdWeeklyHours], ["cfa", state.settings.cfaWeeklyHours]]
+    .filter(function (p) { return p[0] !== "phd" || state.settings.show.second; }).forEach(function (pair) {
     const subject = pair[0];
     const ledger = studyLedger(subject, pair[1]);
     const block = makeEl("div", "debt");

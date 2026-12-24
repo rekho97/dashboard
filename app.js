@@ -26,68 +26,111 @@ const defaultTasks = [
   { id: "d90-4", dur: 90, tag: "{main}", text: "جمع‌بندی یک ماژول پایه {main} همراه تمرین، نه فقط خواندن" }
 ];
 
-const floorDefs = [
-  { key: "sleep", label: "خواب ۷ ساعته", target: 5, unit: "شب", redline: false, hint: "حداقل ۵ شب از ۷ شب" },
-  { key: "phdDeep", label: "بلوک عمیق {second}", target: 1, unit: "بلوک", redline: false, hint: "جمعه صبح" },
-  { key: "cfaSessions", label: "جلسه {main}", target: 3, unit: "جلسه", redline: false, hint: "اولویت اول درس؛ همراه تمرین" },
-  { key: "sport", label: "جلسه ورزش", target: 3, unit: "جلسه", redline: true, hint: "خط قرمز" },
-  { key: "fiancee", label: "دیدار معنادار با {partner}", target: 3, unit: "دیدار", redline: true, hint: "خط قرمز: بدون درس و موبایل" },
-  { key: "recovery", label: "بازه ریکاوری کامل", target: 2, unit: "بازه", redline: false, hint: "عصر چهارشنبه + پنجشنبه" }
+/* کف‌های پیش‌فرض؛ کاربر می‌تواند همه را ویرایش، حذف یا اضافه کند */
+const DEFAULT_HABITS = [
+  { id: "sleep", label: "خواب ۷ ساعته", target: 5, unit: "شب", redline: false, hint: "حداقل ۵ شب از ۷ شب" },
+  { id: "phdDeep", label: "بلوک عمیق {second}", target: 1, unit: "بلوک", redline: false, hint: "جمعه صبح" },
+  { id: "cfa", label: "جلسه {main}", target: 3, unit: "جلسه", redline: false, hint: "اولویت اول درس؛ همراه تمرین" },
+  { id: "sport", label: "جلسه ورزش", target: 3, unit: "جلسه", redline: true, hint: "خط قرمز" },
+  { id: "fiancee", label: "دیدار معنادار با {partner}", target: 3, unit: "دیدار", redline: true, hint: "خط قرمز: بدون درس و موبایل" },
+  { id: "recovery", label: "بازه ریکاوری کامل", target: 2, unit: "بازه", redline: false, hint: "عصر چهارشنبه + پنجشنبه" }
 ];
 
-const habitDefs = [
-  { logKey: "sleep", label: "خواب ۷ ساعته", redline: false },
-  { logKey: "phdDeep", label: "بلوک عمیق {second}", redline: false },
-  { logKey: "cfa", label: "جلسه {main}", redline: false },
-  { logKey: "sport", label: "جلسه ورزش", redline: true },
-  { logKey: "fiancee", label: "دیدار معنادار با {partner}", redline: true },
-  { logKey: "recovery", label: "بازه ریکاوری کامل", redline: false }
-];
+/* همه کف‌ها (حتی پنهان‌ها) با هدف‌هایی که کاربر پیش‌تر تنظیم کرده */
+function allHabits() {
+  if (state.settings.habits) return state.settings.habits;
+  return DEFAULT_HABITS.map(function (h) {
+    const saved = state.settings.targets[h.id === "cfa" ? "cfaSessions" : h.id];
+    return Object.assign({}, h, { target: Math.min(7, saved || h.target) });
+  });
+}
 
-function isShown(def) {
-  return state.settings.show.partner || (def.key || def.logKey) !== "fiancee";
+function activeHabits() {
+  return allHabits().filter(function (h) {
+    return (state.settings.show.partner || h.id !== "fiancee") && (state.settings.show.second || h.id !== "phdDeep");
+  }).map(function (h) {
+    return Object.assign({}, h, { label: fillNames(h.label), hint: fillNames(h.hint) });
+  });
 }
 
 function applyShown() {
   const show = state.settings.show;
   document.body.classList.toggle("no-work", !show.work);
   document.body.classList.toggle("no-partner", !show.partner);
+  document.body.classList.toggle("no-second", !show.second);
   document.querySelectorAll("[data-show]").forEach(function (box) {
     box.checked = show[box.getAttribute("data-show")];
   });
   if ((!show.work && location.hash === "#work") || (!show.partner && location.hash === "#talks")) location.hash = "#today";
 }
 
-/* نام‌های کاربر را در کارها، کف‌ها، انواع بلوک و متن‌های صفحه می‌نشاند */
+/* نوع‌های بلوک و درس‌ها را از تنظیمات کاربر می‌سازد */
+function applyTypes() {
+  const names = state.settings.names;
+  Object.keys(BLOCK_TYPES).forEach(function (k) {
+    if (BUILTIN_TYPES.indexOf(k) === -1) delete BLOCK_TYPES[k];
+    else BLOCK_TYPES[k] = BASE_TYPE_NAMES[k];
+  });
+  Object.keys(STUDY_SUBJECTS).forEach(function (k) {
+    if (BASE_SUBJECTS.indexOf(k) === -1) delete STUDY_SUBJECTS[k];
+  });
+  state.settings.types.forEach(function (t) {
+    const builtin = BUILTIN_TYPES.indexOf(t.id) !== -1;
+    if (t.name) BLOCK_TYPES[t.id] = t.name;
+    else if (!builtin) BLOCK_TYPES[t.id] = "بی‌نام";
+    if (!builtin && t.study) STUDY_SUBJECTS[t.id] = BLOCK_TYPES[t.id];
+  });
+  BLOCK_TYPES.cfa = STUDY_SUBJECTS.cfa = names.main;
+  BLOCK_TYPES.phd = STUDY_SUBJECTS.phd = names.second;
+  BLOCK_TYPES.fiancee = names.partner;
+  BLOCK_TYPES.duty = names.work;
+  STUDY_SUBJECTS.free = BLOCK_TYPES.free;
+
+  // رنگ انتخابی کاربر روی رنگ پیش‌فرض می‌نشیند؛ در حالت شب کمی روشن‌تر
+  let css = "";
+  state.settings.types.forEach(function (t) {
+    if (!t.color) return;
+    css += '[data-type="' + t.id + '"][data-type] { --type: ' + t.color + "; }\n" +
+      '[data-theme="dark"] [data-type="' + t.id + '"][data-type] { --type: color-mix(in srgb, ' + t.color + " 60%, #fff); }\n";
+  });
+  let style = document.getElementById("typeColors");
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "typeColors";
+    document.head.appendChild(style);
+  }
+  style.textContent = css;
+
+  ["timerSubject", "studySubject"].forEach(function (id) {
+    const select = document.getElementById(id);
+    const value = select.value;
+    select.innerHTML = "";
+    if (id === "timerSubject") select.appendChild(new Option("هیچ‌کدام", ""));
+    Object.keys(STUDY_SUBJECTS).forEach(function (k) {
+      if (k !== "phd" || state.settings.show.second) select.appendChild(new Option(STUDY_SUBJECTS[k], k));
+    });
+    select.value = value;
+    if (select.selectedIndex < 0) select.value = "cfa";
+  });
+}
+
+/* نام‌های کاربر را در کارها و متن‌های صفحه می‌نشاند */
 function applyNames() {
-  defaultTasks.concat(floorDefs, habitDefs).forEach(function (item) {
-    ["label", "text", "tag", "hint"].forEach(function (field) {
-      if (typeof item[field] !== "string") return;
+  defaultTasks.forEach(function (item) {
+    ["text", "tag"].forEach(function (field) {
       const source = field + "Source";
       if (item[source] === undefined) item[source] = item[field];
       item[field] = fillNames(item[source]);
     });
   });
-  const names = state.settings.names;
-  BLOCK_TYPES.cfa = STUDY_SUBJECTS.cfa = names.main;
-  BLOCK_TYPES.phd = STUDY_SUBJECTS.phd = names.second;
-  BLOCK_TYPES.fiancee = names.partner;
-  BLOCK_TYPES.duty = names.work;
+  applyTypes();
+  document.querySelector(".brand-text h1").textContent = state.settings.title || "داشبورد شخصی من";
   document.querySelectorAll("[data-text]").forEach(function (el) {
     el.textContent = fillNames(el.getAttribute("data-text"));
   });
 }
 
-const logToCounter = {
-  sleep: "sleep",
-  phdDeep: "phdDeep",
-  cfa: "cfaSessions",
-  sport: "sport",
-  fiancee: "fiancee",
-  recovery: "recovery"
-};
-
-const LOG_BOOL_KEYS = ["sleep", "phdDeep", "cfa", "sport", "fiancee", "recovery"];
+const LOG_BOOL_KEYS = DEFAULT_HABITS.map(function (h) { return h.id; });
 const COUNTER_KEYS = ["sleep", "phdDeep", "dutyBlocks", "cfaSessions", "sport", "fiancee", "recovery"];
 const STATE_KEYS = ["customTasks", "daily", "taskDone", "weeks", "weeklyNotes"].concat(EXTRA_KEYS);
 const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -159,6 +202,7 @@ function normalizeState(raw) {
       if (!isPlainObject(src)) return;
       const entry = {};
       LOG_BOOL_KEYS.forEach(function (k) { entry[k] = src[k] === true; });
+      Object.keys(src).forEach(function (k) { if (src[k] === true && SAFE_ID.test(k)) entry[k] = true; });
       const energy = Number(src.energy);
       entry.energy = Number.isFinite(energy) ? Math.max(0, Math.min(5, Math.round(energy))) : 0;
       next.daily[day] = entry;
@@ -294,14 +338,6 @@ function save() {
 let state = loadState();
 rememberState(state);
 
-// هدف‌های کف هفتگی از تنظیمات خود کاربر خوانده می‌شوند
-floorDefs.forEach(function (def) {
-  const fallback = def.target;
-  Object.defineProperty(def, "target", {
-    get: function () { return state.settings.targets[def.key] || fallback; }
-  });
-});
-
 function pad2(n) {
   return String(n).padStart(2, "0");
 }
@@ -414,8 +450,8 @@ function servedOut(date) {
 
 function isDutyDay(date) {
   const day = (date || new Date()).getDay();
-  // پنجشنبه و جمعه تعطیل؛ بعد از پایان خدمت هیچ روزی روز خدمت نیست
-  return day !== 4 && day !== 5 && !servedOut(date);
+  // روزهای تعطیل را کاربر تعیین می‌کند؛ بعد از تاریخ پایان هیچ روزی روز کاری نیست
+  return state.settings.offDays.indexOf(day) === -1 && !servedOut(date);
 }
 
 /* کاری «انجام‌شده» است اگر تیک خورده باشد یا ساعت مطالعه‌اش ثبت شده باشد */
@@ -431,15 +467,15 @@ function dayDone(key, logKey) {
 }
 
 /* شمارنده‌های هفته از لاگ روزها و ساعت مطالعه حساب می‌شوند و جداگانه ذخیره نمی‌شوند */
-function getWeekCounters() {
-  const p = saturdayKey().split("-").map(Number);
+function getWeekCounters(weekKey) {
+  const p = (weekKey || saturdayKey()).split("-").map(Number);
   const counters = {};
-  Object.keys(logToCounter).forEach(function (logKey) {
+  allHabits().forEach(function (h) {
     let n = 0;
     for (let i = 0; i < 7; i++) {
-      if (dayDone(dateKey(new Date(p[0], p[1] - 1, p[2] + i)), logKey)) n += 1;
+      if (dayDone(dateKey(new Date(p[0], p[1] - 1, p[2] + i)), h.id)) n += 1;
     }
-    counters[logToCounter[logKey]] = n;
+    counters[h.id] = n;
   });
   return counters;
 }
@@ -464,7 +500,7 @@ function getDoneTasksToday() {
 function entryHasLog(entry) {
   if (!isPlainObject(entry)) return false;
   if (entry.energy >= 1 && entry.energy <= 5) return true;
-  return LOG_BOOL_KEYS.some(function (k) { return !!entry[k]; });
+  return Object.keys(entry).some(function (k) { return k !== "energy" && !!entry[k]; });
 }
 
 function countLoggedDays(data) {
@@ -544,7 +580,8 @@ function renderHeader() {
     return Math.round((utcDay(new Date(p[0], p[1] - 1, p[2])) - utcDay(now)) / 86400000);
   };
   document.getElementById("examCountdown").textContent =
-    [[state.settings.names.main, state.settings.examCfa], [state.settings.names.second, state.settings.examPhd]].map(function (x) {
+    [[state.settings.names.main, state.settings.examCfa], [state.settings.names.second, state.settings.examPhd]]
+      .slice(0, state.settings.show.second ? 2 : 1).map(function (x) {
       const days = daysTo(x[1]);
       return x[0] + ": " + (days > 0 ? faNum(days) + " روز" : "رسیده");
     }).join(" • ");
@@ -654,12 +691,11 @@ function renderSchedule() {
   } else if (isDutyDay(now)) {
     modeEl.textContent = fillNames("امروز روز {work} است");
     descEl.textContent = "وقت‌های خالی را با بانک کار پر کن؛ عصر برای خودت و اطرافیانت است.";
-  } else if (now.getDay() === 4) {
-    modeEl.textContent = "امروز پنجشنبه، روز آزاد است";
-    descEl.textContent = "برنامه امروز را پایین ببین.";
   } else {
-    modeEl.textContent = "امروز جمعه، روز آزاد است";
-    descEl.textContent = "برنامه امروز را پایین ببین و شب هفته را مرور کن.";
+    modeEl.textContent = "امروز " + WEEKDAY_LONG[now.getDay()] + "، روز آزاد است";
+    descEl.textContent = now.getDay() === 5
+      ? "برنامه امروز را پایین ببین و شب هفته را مرور کن."
+      : "برنامه امروز را پایین ببین.";
   }
 }
 
@@ -683,12 +719,20 @@ function getLog(key) {
 function renderDailyLog() {
   const key = logDayKey();
   const log = state.daily[key] || {};
-  document.querySelectorAll("[data-log]").forEach(function (input) {
-    const logKey = input.getAttribute("data-log");
-    const auto = studiedEnough(key, logKey);
-    input.checked = auto || !!log[logKey];
+  const checks = document.getElementById("logChecks");
+  checks.innerHTML = "";
+  activeHabits().forEach(function (h) {
+    const auto = studiedEnough(key, h.id);
+    const label = makeEl("label");
+    const input = makeEl("input");
+    input.type = "checkbox";
+    input.setAttribute("data-log", h.id);
+    input.checked = auto || !!log[h.id];
     input.disabled = auto;
-    input.parentElement.title = auto ? "از ساعت مطالعه ثبت شده است" : "";
+    label.title = auto ? "از ساعت مطالعه ثبت شده است" : "";
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(" " + h.label));
+    checks.appendChild(label);
   });
   document.querySelectorAll("[data-log-day]").forEach(function (btn) {
     const active = Number(btn.getAttribute("data-log-day")) === logDayOffset;
@@ -702,13 +746,12 @@ function renderDailyLog() {
   });
 }
 
-document.querySelectorAll("[data-log]").forEach(function (input) {
-  input.addEventListener("change", function () {
-    getLog(logDayKey())[input.getAttribute("data-log")] = input.checked;
-    save();
-    renderFloors();
-    renderReport();
-  });
+document.getElementById("logChecks").addEventListener("change", function (event) {
+  const input = event.target;
+  getLog(logDayKey())[input.getAttribute("data-log")] = input.checked;
+  save();
+  renderFloors();
+  renderReport();
 });
 
 document.querySelectorAll("[data-log-day]").forEach(function (btn) {
@@ -744,7 +787,9 @@ function setTaskFilter(dur) {
 }
 
 function allTasks() {
-  return defaultTasks.concat(state.customTasks || []);
+  return defaultTasks.filter(function (t) { return state.settings.hiddenTasks.indexOf(t.id) === -1 &&
+    (state.settings.show.second || t.tagSource !== "{second}"); })
+    .concat(state.customTasks || []);
 }
 
 function makeCustomId() {
@@ -755,38 +800,35 @@ function makeCustomId() {
   return id;
 }
 
-function deleteCustomTask(id) {
-  const task = state.customTasks.find(function (t) { return t.id === id; });
+let editingTaskId = "";
+
+function setTaskForm(task) {
+  editingTaskId = task ? task.id : "";
+  document.getElementById("taskText").value = task ? task.text : "";
+  document.getElementById("taskTag").value = task ? task.tag : "";
+  if (task) document.getElementById("taskDur").value = String(task.dur);
+  document.getElementById("taskSubmit").textContent = task ? "ذخیره تغییر" : "افزودن به بانک کار";
+  document.getElementById("taskCancel").hidden = !task;
+}
+
+/* کار آماده پنهان می‌شود و کار شخصی پاک؛ هر دو قابل بازگرداندن */
+function deleteTask(id) {
+  const task = allTasks().find(function (t) { return t.id === id; });
   if (!task) return;
-  const short = task.text.length > 46 ? task.text.slice(0, 46) + "…" : task.text;
-  if (!window.confirm("کار شخصی «" + short + "» حذف شود؟")) return;
-  const taskIndex = state.customTasks.indexOf(task);
-  const doneDays = [];
-  Object.keys(state.taskDone).forEach(function (day) {
-    if (Array.isArray(state.taskDone[day]) && state.taskDone[day].indexOf(id) !== -1) doneDays.push(day);
-  });
-  state.customTasks = state.customTasks.filter(function (t) { return t.id !== id; });
-  Object.keys(state.taskDone).forEach(function (day) {
-    state.taskDone[day] = state.taskDone[day].filter(function (taskId) { return taskId !== id; });
-  });
+  const before = JSON.stringify([state.customTasks, state.settings.hiddenTasks]);
+  if (state.customTasks.indexOf(task) === -1) state.settings.hiddenTasks = state.settings.hiddenTasks.concat(id);
+  else state.customTasks = state.customTasks.filter(function (t) { return t.id !== id; });
+  if (editingTaskId === id) setTaskForm(null);
   save();
   renderTasks();
-  renderFloors();
-  renderReport();
-  showToast("کار شخصی حذف شد", false, {
+  showToast("کار حذف شد", false, {
     label: "بازگرداندن",
     onClick: function () {
-      if (state.customTasks.some(function (t) { return t.id === task.id; })) return;
-      state.customTasks.splice(Math.min(taskIndex, state.customTasks.length), 0, task);
-      doneDays.forEach(function (day) {
-        if (!Array.isArray(state.taskDone[day])) state.taskDone[day] = [];
-        if (state.taskDone[day].indexOf(task.id) === -1) state.taskDone[day].push(task.id);
-      });
+      const old = JSON.parse(before);
+      state.customTasks = old[0];
+      state.settings.hiddenTasks = old[1];
       save();
       renderTasks();
-      renderFloors();
-      renderReport();
-      showToast("کار شخصی بازگردانده شد");
     }
   });
 }
@@ -801,7 +843,6 @@ function renderTasks() {
   const focusSelector = captureControlFocus(list);
   list.innerHTML = "";
 
-  const customIds = new Set((state.customTasks || []).map(function (t) { return t.id; }));
   const query = normalizeSearchText(taskSearchQuery);
   const rank = function (t) { return t.tag === state.settings.names.main ? 0 : 1; };
   const tasks = allTasks().sort(function (a, b) { return rank(a) - rank(b); }).filter(function (t) {
@@ -859,18 +900,20 @@ function renderTasks() {
     meta.appendChild(tag);
     meta.appendChild(dur);
 
-    if (customIds.has(task.id)) {
-      const del = document.createElement("button");
-      del.type = "button";
-      del.className = "task-delete";
-      del.setAttribute("data-task-delete", task.id);
-      del.textContent = "حذف";
-      del.setAttribute("aria-label", "حذف کار شخصی: " + task.text);
-      del.addEventListener("click", function () {
-        deleteCustomTask(task.id);
-      });
-      meta.appendChild(del);
-    }
+    const edit = makeEl("button", "task-delete neutral", "ویرایش");
+    edit.type = "button";
+    edit.setAttribute("aria-label", "ویرایش کار: " + task.text);
+    edit.addEventListener("click", function () {
+      setTaskForm(task);
+      document.getElementById("taskText").focus();
+    });
+    const del = makeEl("button", "task-delete", "حذف");
+    del.type = "button";
+    del.setAttribute("data-task-delete", task.id);
+    del.setAttribute("aria-label", "حذف کار: " + task.text);
+    del.addEventListener("click", function () { deleteTask(task.id); });
+    meta.appendChild(edit);
+    meta.appendChild(del);
 
     li.appendChild(checkbox);
     li.appendChild(span);
@@ -907,18 +950,23 @@ document.getElementById("addTaskForm").addEventListener("submit", function (even
     showToast("متن کار خالی است؛ اول عنوان کار را بنویس.", true);
     return;
   }
-  state.customTasks.push({
-    id: makeCustomId(),
-    dur: dur,
-    tag: "شخصی",
-    text: text
-  });
+  const tag = cleanText(document.getElementById("taskTag").value, 32) || "شخصی";
+  const own = state.customTasks.find(function (t) { return t.id === editingTaskId; });
+  if (own) {
+    Object.assign(own, { dur: dur, tag: tag, text: text });
+  } else {
+    // ویرایش کار آماده: اصلش پنهان و نسخه تازه اضافه می‌شود
+    if (editingTaskId) state.settings.hiddenTasks = state.settings.hiddenTasks.concat(editingTaskId);
+    state.customTasks.push({ id: makeCustomId(), dur: dur, tag: tag, text: text });
+  }
+  const edited = !!editingTaskId;
   save();
-  input.value = "";
+  setTaskForm(null);
   setTaskFilter(dur);
   renderTasks();
-  showToast("به بانک کار اضافه شد");
+  showToast(edited ? "کار ذخیره شد" : "به بانک کار اضافه شد");
 });
+document.getElementById("taskCancel").addEventListener("click", function () { setTaskForm(null); });
 
 /* ---------- کف‌های هفتگی ---------- */
 function renderFloors() {
@@ -929,18 +977,19 @@ function renderFloors() {
 
   const redlineEl = document.getElementById("redlineSummary");
   if (redlineEl) {
-    const redDefs = floorDefs.filter(function (d) { return d.redline && isShown(d); });
-    const allRedMet = redDefs.every(function (d) { return (counters[d.key] || 0) >= d.target; });
+    const redDefs = activeHabits().filter(function (d) { return d.redline; });
+    const allRedMet = redDefs.every(function (d) { return (counters[d.id] || 0) >= d.target; });
     const parts = redDefs.map(function (d) {
-      const value = counters[d.key] || 0;
+      const value = counters[d.id] || 0;
       return d.label + " " + faNum(value) + " از " + faNum(d.target) + (value >= d.target ? " ✓" : "");
     });
+    redlineEl.hidden = !redDefs.length;
     redlineEl.textContent = "خط قرمزها — " + parts.join(" • ");
     redlineEl.classList.toggle("ok", allRedMet);
   }
 
-  floorDefs.filter(isShown).forEach(function (def) {
-    const current = counters[def.key] || 0;
+  activeHabits().forEach(function (def) {
+    const current = counters[def.id] || 0;
     const percent = Math.min(100, Math.round((current / def.target) * 100));
     const colorClass = current >= def.target ? "green" : (current >= Math.ceil(def.target / 2) ? "amber" : "");
 
@@ -993,6 +1042,45 @@ function renderFloors() {
   restoreControlFocus(focusSelector);
 }
 
+/* ---------- هفته‌های گذشته ---------- */
+function renderHistory() {
+  const list = document.getElementById("historyList");
+  const open = Array.prototype.map.call(list.querySelectorAll("details[open]"), function (d) { return d.dataset.week; });
+  list.innerHTML = "";
+  const p = saturdayKey().split("-").map(Number);
+  const habits = activeHabits();
+  const reds = habits.filter(function (h) { return h.redline; });
+  for (let w = 1; w <= 8; w++) {
+    const key = dateKey(new Date(p[0], p[1] - 1, p[2] - 7 * w));
+    const counters = getWeekCounters(key);
+    let minutes = 0;
+    for (let i = 0; i < 7; i++) {
+      minutes += (state.study[dateKey(new Date(p[0], p[1] - 1, p[2] - 7 * w + i))] || {}).cfa || 0;
+    }
+    const note = (state.weeklyNotes[key] || "").trim();
+    if (!minutes && !note && !habits.some(function (h) { return counters[h.id]; })) continue;
+    const met = reds.filter(function (h) { return counters[h.id] >= h.target; }).length;
+    const li = makeEl("li");
+    const head = makeEl("div", "row wrap");
+    head.appendChild(makeEl("strong", "", "هفته " + faShortDate(key)));
+    head.appendChild(makeEl("span", "spacer"));
+    head.appendChild(makeEl("span", "tag", state.settings.names.main + ": " + toFaDigits(String(Math.round(minutes / 6) / 10)).replace(".", "٫") + " ساعت"));
+    if (reds.length) head.appendChild(makeEl("span", "tag" + (met < reds.length ? " owed" : ""), "خط قرمز " + faNum(met) + " از " + faNum(reds.length)));
+    li.appendChild(head);
+    const more = makeEl("details", "settings");
+    more.dataset.week = key;
+    more.open = open.indexOf(key) !== -1;
+    more.appendChild(makeEl("summary", "", "جزئیات"));
+    habits.forEach(function (h) {
+      more.appendChild(makeEl("div", "hint", h.label + ": " + faNum(counters[h.id] || 0) + " از " + faNum(h.target)));
+    });
+    if (note) more.appendChild(makeEl("p", "history-note", note));
+    li.appendChild(more);
+    list.appendChild(li);
+  }
+  if (!list.children.length) list.appendChild(makeEl("li", "empty-state", "بعد از تمام شدن اولین هفته، خلاصه‌اش اینجا می‌آید."));
+}
+
 /* ---------- گزارش ۳۰ روز اخیر ---------- */
 const WEEKDAY_SHORT = ["ی", "د", "س", "چ", "پ", "ج", "ش"]; // یکشنبه تا شنبه
 const WEEKDAY_LONG = ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"];
@@ -1038,21 +1126,23 @@ function renderReport() {
   const pillEl = document.getElementById("reportDaysPill");
   if (!kpisEl || !habitsEl || !pillEl) return;
   renderTrend();
+  renderHistory();
 
   let loggedDays = 0;
   let energySum = 0;
   let energyDays = 0;
   let tasksDone = 0;
   const habitCounts = {};
-  LOG_BOOL_KEYS.forEach(function (k) { habitCounts[k] = 0; });
+  const habits = activeHabits();
+  habits.forEach(function (h) { habitCounts[h.id] = 0; });
 
   for (let i = 0; i < REPORT_DAYS; i++) {
     const key = dateKey(localDateOffset(i));
     const entry = state.daily[key] || {};
     if (entryHasLog(entry) || studiedEnough(key, "cfa") || studiedEnough(key, "phdDeep")) {
       loggedDays += 1;
-      LOG_BOOL_KEYS.forEach(function (k) {
-        if (dayDone(key, k)) habitCounts[k] += 1;
+      habits.forEach(function (h) {
+        if (dayDone(key, h.id)) habitCounts[h.id] += 1;
       });
       if (entry.energy >= 1 && entry.energy <= 5) {
         energySum += entry.energy;
@@ -1091,8 +1181,8 @@ function renderReport() {
     return;
   }
 
-  habitDefs.filter(isShown).forEach(function (def) {
-    const count = habitCounts[def.logKey] || 0;
+  habits.forEach(function (def) {
+    const count = habitCounts[def.id] || 0;
     const percent = Math.round((count / loggedDays) * 100);
     const row = makeEl("div", "report-row");
 
@@ -1126,13 +1216,13 @@ function addStudy(subject, minutes, date) {
   if (!STUDY_SUBJECTS[subject] || !minutes) return;
   const key = dateKey(date);
   if (!state.study[key]) state.study[key] = { cfa: 0, phd: 0, free: 0 };
-  const before = state.study[key][subject];
+  const before = state.study[key][subject] || 0;
   state.study[key][subject] = Math.max(0, before + minutes);
   // سهم همین دستگاه، تا ادغام دو دستگاه ساعت‌ها را درست جمع بزند
   const device = deviceId();
   if (!state.studyParts[key]) state.studyParts[key] = {};
   if (!state.studyParts[key][device]) state.studyParts[key][device] = { cfa: 0, phd: 0, free: 0 };
-  state.studyParts[key][device][subject] += state.study[key][subject] - before;
+  state.studyParts[key][device][subject] = (state.studyParts[key][device][subject] || 0) + state.study[key][subject] - before;
   save();
   if (typeof renderStudy === "function") renderStudy();
   // پیش از پایان بارگذاری، اجرای اولیه خودش همه چیز را می‌کشد
@@ -1317,10 +1407,23 @@ function startTimer() {
   timerInterval = setInterval(tickTimer, 250);
 }
 
+/* توقف تایمر در حال اجرا زمانش را ثبت می‌کند؛ این پیام اجازه می‌دهد پسش بگیری */
+function offerDiscard(loggedBefore, subject) {
+  const added = Math.round((timerLoggedSec - loggedBefore) / 60);
+  if (added < 1) return;
+  showToast(faNum(added) + " دقیقه ثبت شد", false, {
+    label: "ثبت نشود",
+    onClick: function () { addStudy(subject, -added); }
+  });
+}
+
 function setTimerPreset(min, statusText) {
   const minutes = Number(min);
+  const loggedBefore = timerLoggedSec;
+  const subject = document.getElementById("timerSubject").value;
   stopTimer(typeof statusText === "string" ? statusText : "تنظیم شد: " + faNum(minutes) + " دقیقه");
   timerTotalSec = minutes * 60;
+  offerDiscard(loggedBefore, subject);
   timerRemainingSec = timerTotalSec;
   timerLoggedSec = 0;
   document.querySelectorAll(".timer-preset").forEach(function (b) {
@@ -1426,7 +1529,10 @@ document.getElementById("timerToggle").addEventListener("click", function () {
 });
 
 document.getElementById("timerReset").addEventListener("click", function () {
+  const loggedBefore = timerLoggedSec;
+  const subject = document.getElementById("timerSubject").value;
   stopTimer("تنظیم مجدد شد");
+  offerDiscard(loggedBefore, subject);
   timerRemainingSec = timerTotalSec;
   timerLoggedSec = 0;
   renderTimer();
@@ -1468,8 +1574,8 @@ const insertTemplateBtn = document.getElementById("insertTemplateBtn");
 if (insertTemplateBtn) {
   insertTemplateBtn.addEventListener("click", function () {
     const counters = getWeekCounters();
-    const lines = floorDefs.filter(isShown).map(function (d) {
-      return "- " + d.label + ": " + faNum(counters[d.key] || 0) + " از " + faNum(d.target) + " " + d.unit;
+    const lines = activeHabits().map(function (d) {
+      return "- " + d.label + ": " + faNum(counters[d.id] || 0) + " از " + faNum(d.target) + " " + d.unit;
     });
     const tpl =
       "\n\nمرور هفته — شروع شنبه " + faShortDate(saturdayKey()) + "\n" +
@@ -1623,7 +1729,9 @@ restoreInput.addEventListener("change", function () {
       mergeBackup(restored);
       return;
     }
-    const summary =
+    const nearlyEmpty = !raw.plan && !countLoggedDays(restored) && !Object.keys(restored.study).length &&
+      !Object.keys(restored.work).length;
+    const summary = (nearlyEmpty ? "هشدار: این فایل تقریباً خالی است.\n" : "") +
       "داده‌های فعلی با این پشتیبان جایگزین شوند؟\n" +
       faNum(countLoggedDays(restored)) + " روز لاگ، " +
       faNum(restored.customTasks.length) + " کار شخصی و " +
@@ -1829,9 +1937,9 @@ window.addEventListener("focus", function () {
 storageOk = detectStorage();
 updateStorageWarning();
 updateThemeToggle();
+applyNames();
 restoreTimerState();
 setTaskFilter(selectedDur);
-applyNames();
 renderHeader();
 renderSchedule();
 renderDailyLog();

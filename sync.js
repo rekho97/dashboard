@@ -169,7 +169,7 @@ function mergeStates(mine, theirs) {
   const days = Object.assign({}, mine.study, theirs.study, result.studyParts);
   Object.keys(days).forEach(function (day) {
     const entry = {};
-    Object.keys(STUDY_SUBJECTS).forEach(function (subject) {
+    subjectKeys(mine.study[day], theirs.study[day]).forEach(function (subject) {
       const base = function (data) { return ((data.study[day] || {})[subject] || 0) - partsSum(data, day, subject); };
       entry[subject] = Math.max(0, Math.max(base(mine), base(theirs)) + partsSum(result, day, subject));
     });

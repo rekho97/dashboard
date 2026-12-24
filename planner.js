@@ -118,6 +118,7 @@ function resetBlockForm() {
 }
 
 function openBlockDialog(b) {
+  if (!b) $("blockType").value = "other";
   if (b) {
     $("blockTitle").value = b.title;
     if (b.s !== undefined) {
@@ -166,6 +167,19 @@ function renderPlanner() {
   $("planDayTitle").textContent = faDate(date) + (hasOverride ? " — برنامه مخصوص همین تاریخ" : " — طبق الگوی هفتگی");
   $("planRevert").hidden = !hasOverride;
 
+  const copyBox = $("copyDays");
+  copyBox.innerHTML = "";
+  WEEK_ORDER.forEach(function (dow) {
+    if (dow === date.getDay()) return;
+    const label = makeEl("label", "check-line");
+    const input = makeEl("input");
+    input.type = "checkbox";
+    input.value = dow;
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(" " + WEEKDAY_LONG[dow]));
+    copyBox.appendChild(label);
+  });
+
   const list = $("planList");
   list.innerHTML = "";
   const blocks = blocksFor(date);
@@ -180,7 +194,7 @@ function renderPlanner() {
     if (blocks.some(function (o, i) { return i !== index && o.s < b.e && b.s < o.e; })) {
       row.appendChild(makeEl("span", "badge redline", "تداخل"));
     }
-    row.appendChild(makeEl("span", "tag", BLOCK_TYPES[b.type]));
+    row.appendChild(makeEl("span", "tag", BLOCK_TYPES[b.type] || BLOCK_TYPES.other));
     row.addEventListener("click", function () {
       resetBlockForm();
       editingIndex = index;
@@ -204,6 +218,7 @@ function renderPlanner() {
     meta.appendChild(smallButton("زمان بده", function () {
       resetBlockForm();
       editingBacklogId = item.id;
+      $("planRepeat").checked = false;
       $("blockDialogTitle").textContent = faDate(date);
       $("blockSubmit").textContent = "گذاشتن در این روز";
       openBlockDialog({ title: item.title, type: item.type, desc: item.desc });
@@ -242,6 +257,19 @@ $("blockForm").addEventListener("submit", function (event) {
   commitPlan(before, "برنامه ذخیره شد");
 });
 
+$("copyDayBtn").addEventListener("click", function () {
+  const chosen = Array.prototype.map.call($("copyDays").querySelectorAll("input:checked"), function (i) { return Number(i.value); });
+  if (!chosen.length) {
+    showToast("اول روزهای مقصد را انتخاب کن.", true);
+    return;
+  }
+  const source = blocksFor(planDate(planDayIndex));
+  const before = snapshotPlan();
+  chosen.forEach(function (dow) {
+    state.plan.template[dow] = source.map(function (b) { return Object.assign({}, b); });
+  });
+  commitPlan(before, "به " + faNum(chosen.length) + " روز کپی شد");
+});
 $("blockCancel").addEventListener("click", resetBlockForm);
 $("blockStart").addEventListener("change", function () {
   const item = state.backlog.find(function (x) { return x.id === editingBacklogId; });
@@ -292,7 +320,10 @@ function renderCouplePanel() {
   select.innerHTML = "";
   const order = { rest: 0, other: 1, family: 2, free: 3, phd: 4, cfa: 5, sport: 6 };
   blocksFor(now).map(function (b, index) { return [b, index]; })
-    .sort(function (x, y) { return order[x[0].type] - order[y[0].type]; })
+    .sort(function (x, y) {
+      const rank = function (p) { return order[p[0].type] === undefined ? 1 : order[p[0].type]; };
+      return rank(x) - rank(y);
+    })
     .forEach(function (pair) {
     const b = pair[0];
     const index = pair[1];
@@ -347,9 +378,10 @@ function renderStudy() {
   [
     [fillNames("{main} این هفته"), studyMinutes("cfa", weekStart), s.cfaWeeklyHours],
     [fillNames("{main} از ابتدا"), studyMinutes("cfa"), s.cfaTotalHours],
-    [fillNames("{second} این هفته"), studyMinutes("phd", weekStart), 0],
-    ["مطالعه آزاد این هفته", studyMinutes("free", weekStart), 0]
-  ].forEach(function (row) {
+    [fillNames("{second} این هفته"), studyMinutes("phd", weekStart), 0]
+  ].slice(0, s.show.second ? 3 : 2).concat(Object.keys(STUDY_SUBJECTS).slice(2).map(function (k) {
+    return [STUDY_SUBJECTS[k] + " این هفته", studyMinutes(k, weekStart), 0];
+  })).forEach(function (row) {
     const card = makeEl("div", "kpi");
     card.appendChild(makeEl("span", "kpi-label", row[0]));
     card.appendChild(makeEl("strong", "kpi-value", hoursText(row[1])));
@@ -441,27 +473,6 @@ $("talkSuggest").addEventListener("click", function () {
 
 /* ---------- تنظیمات ---------- */
 function renderSettings() {
-  const box = $("targetInputs");
-  box.innerHTML = "";
-  floorDefs.filter(isShown).forEach(function (def) {
-    const label = makeEl("label", "field", def.label);
-    const input = makeEl("input");
-    input.type = "number";
-    input.min = "1";
-    input.max = "14";
-    input.value = def.target;
-    input.addEventListener("change", function () {
-      const n = Math.round(Number(input.value));
-      if (n >= 1 && n <= 14) {
-        state.settings.targets[def.key] = n;
-        save();
-        renderFloors();
-      }
-      input.value = def.target;
-    });
-    label.appendChild(input);
-    box.appendChild(label);
-  });
   ["cfaWeeklyHours", "cfaTotalHours"].forEach(function (key) {
     $(key).value = state.settings[key];
   });
@@ -581,6 +592,7 @@ function renderExtras() {
   renderTalks();
   renderSettings();
   if (typeof renderLogs === "function") renderLogs();
+  if (typeof renderCustom === "function") renderCustom();
 }
 
 renderExtras();

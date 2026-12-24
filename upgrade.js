@@ -26,6 +26,11 @@ function renderNextStep() {
     : state.settings.topics.length ? "همه مبحث‌ها مرور شده‌اند" : fillNames("یک جلسه {main}");
   $("nextStepHours").textContent = fillNames("{main} این هفته: ") + hoursText(studyMinutes("cfa", saturdayKey())) +
     " از " + faNum(state.settings.cfaWeeklyHours) + " ساعت";
+  const left = state.settings.cfaWeeklyHours * 60 - studyMinutes("cfa", saturdayKey());
+  const days = 7 - (new Date().getDay() + 1) % 7; // امروز هم حساب است
+  $("catchUp").textContent = left > 0
+    ? "برای رسیدن به هدف: روزی حدود " + faNum(Math.ceil(left / days / 5) * 5) + " دقیقه تا آخر هفته"
+    : "هدف این هفته کامل شد ✓";
 }
 
 /* چند گام در هفته لازم است تا مبحث‌ها پیش از آزمون تمام شوند */
@@ -151,6 +156,11 @@ document.querySelectorAll("[data-show]").forEach(function (box) {
     state.settings.show[box.getAttribute("data-show")] = box.checked;
     save();
     applyShown();
+    applyNames();
+    renderHeader();
+    renderStudy();
+    renderTasks();
+    renderDailyLog();
     renderFloors();
     renderReport();
     renderSettings();
@@ -185,6 +195,13 @@ $("resumeNote").addEventListener("input", function () {
   save();
   $("resumeText").hidden = !state.settings.resumeNote;
   $("resumeText").textContent = "ادامه از: " + state.settings.resumeNote;
+});
+$("quickLog").addEventListener("click", function () {
+  addStudy("cfa", 30);
+  showToast("۳۰ دقیقه برای امروز ثبت شد", false, {
+    label: "بازگرداندن",
+    onClick: function () { addStudy("cfa", -30); }
+  });
 });
 $("backupNow").addEventListener("click", function () {
   $("exportBtn").click();

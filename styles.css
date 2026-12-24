@@ -1076,7 +1076,7 @@ textarea:focus-visible, input:focus-visible, select:focus-visible {
 .link-btn { font: inherit; font-size: 13px; color: var(--primary-dark); background: none; border: 0; padding: 8px 2px; min-height: 40px; cursor: pointer; }
 .schedule:not(.show-past) li.done { display: none; }
 /* رنگ ثابت هر نوع فعالیت در برنامه امروز و برنامه هفته */
-[data-type] { --type: #8b8ba3; }
+[data-type] { --type: #66667f; }
 [data-type="cfa"] { --type: #2563eb; }
 [data-type="phd"] { --type: #8b3fd1; }
 [data-type="free"] { --type: #0e7490; }
@@ -1260,3 +1260,64 @@ a.theme-btn { text-decoration: none; }
 .no-work [data-tab="work"], .no-work [data-view="work"], .no-work #attendanceBox { display: none !important; }
 .no-partner [data-tab="talks"], .no-partner [data-view="talks"], .no-partner .couple-box,
 .no-partner label:has(> [data-log="fiancee"]) { display: none !important; }
+
+/* ---------- رنگ‌بندی‌ها (نیلی همان رنگ پایه است) ---------- */
+@media screen {
+  :root[data-palette="feminine"] {
+    --bg: #faf4f6; --card-soft: #fdf8fa; --line: #eddfe5;
+    --primary: #a82a6b; --primary-dark: #851f54; --primary-soft: #fbe9f2; --on-primary: #ffffff;
+    --header-1: #3d1430; --header-2: #8e2f66; --dur-60: #a82a6b;
+  }
+  :root[data-palette="feminine"][data-theme="dark"] {
+    --bg: #171015; --card: #211820; --card-soft: #291e27; --line: #3f2e3b;
+    --primary: #ff9fcb; --primary-dark: #ffc4df; --primary-soft: #4a2138; --on-primary: #2e0c1f;
+    --header-1: #160a12; --header-2: #56203f; --dur-60: #ff9fcb;
+  }
+  :root[data-palette="masculine"] {
+    --bg: #f2f4f6; --card-soft: #f7f9fa; --line: #dde3e9;
+    --primary: #1f5582; --primary-dark: #163f61; --primary-soft: #e6eff7; --on-primary: #ffffff;
+    --header-1: #0f1c2a; --header-2: #274a68; --dur-60: #1f5582;
+  }
+  :root[data-palette="masculine"][data-theme="dark"] {
+    --bg: #0e1216; --card: #171d23; --card-soft: #1d252d; --line: #2c3742;
+    --primary: #8cc2ee; --primary-dark: #b8dbf7; --primary-soft: #1c374d; --on-primary: #08192a;
+    --header-1: #090e14; --header-2: #1b3348; --dur-60: #8cc2ee;
+  }
+}
+.brand-a { stop-color: var(--header-2); }
+.brand-b { stop-color: var(--header-1); }
+
+/* ---------- شخصی‌سازی ---------- */
+.palettes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.palettes .chip { display: inline-flex; align-items: center; gap: 8px; }
+.swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; }
+.sw-unisex { background: linear-gradient(135deg, #4f46c8 50%, #1d1b36 50%); }
+.sw-feminine { background: linear-gradient(135deg, #d0488c 50%, #5c1d43 50%); }
+.sw-masculine { background: linear-gradient(135deg, #2f74ad 50%, #0f1c2a 50%); }
+.edit-rows { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }
+.edit-rows li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
+.edit-rows input[type="text"] { flex: 1 1 140px; min-width: 0; }
+.edit-rows input[type="number"] { width: 72px; }
+.edit-rows input[type="color"] { width: 44px; height: 40px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.add-task .task-tag { flex: 0 1 110px; }
+.edit-rows input[type="text"], .edit-rows input[type="number"] { min-height: 40px; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.edit-rows .check-line { margin: 0; }
+
+/* آیکن‌های عنوان هم رنگ رنگ‌بندی را بگیرند */
+@media screen {
+  :root[data-palette="feminine"], :root[data-palette="masculine"] {
+    --indigo: var(--primary); --indigo-soft: var(--primary-soft);
+    --violet: var(--primary); --violet-soft: var(--primary-soft);
+  }
+}
+.no-second .second-only, .no-second label:has(> #name-second) { display: none !important; }
+.next-step .link-btn { justify-self: start; border: 0; background: none; padding: 6px 0; color: var(--primary); text-decoration: underline; box-shadow: none; }
+#catchUp { display: block; }
+.history { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
+.history li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card-soft); }
+.history li .row { margin-top: 0; }
+.history-note { white-space: pre-wrap; margin: 8px 0 0; font-size: 14px; }
+@media (max-width: 700px) {
+  .theme-btn, .settings summary, .check-line { min-height: 44px; }
+  .settings summary { line-height: 44px; }
+}
