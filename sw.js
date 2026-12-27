@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "personal-os-shell-5b3226277f18";
+const CACHE_NAME = "personal-os-shell-9dde40f061e4";
 const APP_SHELL = [
   "./",
   "./index.html",

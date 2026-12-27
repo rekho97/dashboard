@@ -14,6 +14,7 @@ let planDayIndex = (new Date().getDay() + 1) % 7; // جایگاه در WEEK_ORDE
 let planDayManual = false; // اگر کاربر در این نشست روز را دستی عوض نکرده، بعد از نیمه‌شب به امروز برگرد
 let editingIndex = -1;
 let editingBacklogId = "";
+let blockDialogReturnFocus = null;
 
 const $ = function (id) { return document.getElementById(id); };
 
@@ -140,9 +141,14 @@ function resetBlockForm() {
   $("blockLater").hidden = true;
   $("blockDelete").hidden = true;
   if ($("blockDialog").open) $("blockDialog").close();
+  if (blockDialogReturnFocus && document.contains(blockDialogReturnFocus)) {
+    blockDialogReturnFocus.focus({ preventScroll: true });
+  }
+  blockDialogReturnFocus = null;
 }
 
 function openBlockDialog(b) {
+  if (!blockDialogReturnFocus) blockDialogReturnFocus = document.activeElement;
   if (!b) $("blockType").value = "other";
   if (b) {
     $("blockTitle").value = b.title;
@@ -154,7 +160,12 @@ function openBlockDialog(b) {
     $("blockDesc").value = b.desc;
   }
   $("blockDialog").showModal();
+  window.setTimeout(function () { $("blockTitle").focus(); }, 0);
 }
+
+$("blockDialog").addEventListener("cancel", function () {
+  resetBlockForm();
+});
 
 /* حذف یا کنار گذاشتن بلوکی که در پنجره باز است */
 function removeEditing(later) {
