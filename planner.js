@@ -11,10 +11,15 @@ const SUGGESTED_TALKS = [
 
 let planWeekOffset = 0;
 let planDayIndex = (new Date().getDay() + 1) % 7; // جایگاه در WEEK_ORDER
+let planDayManual = false; // اگر کاربر در این نشست روز را دستی عوض نکرده، بعد از نیمه‌شب به امروز برگرد
 let editingIndex = -1;
 let editingBacklogId = "";
 
 const $ = function (id) { return document.getElementById(id); };
+
+function syncPlanDayToToday() {
+  if (!planDayManual) planDayIndex = (new Date().getDay() + 1) % 7;
+}
 
 function planDate(position) {
   const p = saturdayKey().split("-").map(Number);
@@ -56,13 +61,33 @@ function updateBlocks(date, repeatWeekly, mutate) {
   }
   // این تاریخ برنامه مخصوص دارد: فقط همین تغییر به الگو می‌رود، نه بقیه تغییرهای یک‌روزه
   const sig = function (b) { return JSON.stringify([b.s, b.e, b.type, b.title, b.desc]); };
-  const had = before.map(sig);
-  const has = list.map(sig);
-  const removed = had.filter(function (x) { return has.indexOf(x) === -1; });
-  const added = list.filter(function (b) { return had.indexOf(sig(b)) === -1; });
-  state.plan.template[day] = (state.plan.template[day] || [])
-    .filter(function (b) { return removed.indexOf(sig(b)) === -1; })
-    .concat(copy(added)).sort(byStart);
+  const countBySig = function (blocks) {
+    const counts = {};
+    blocks.forEach(function (b) { const s = sig(b); counts[s] = (counts[s] || 0) + 1; });
+    return counts;
+  };
+  const hadCounts = countBySig(before);
+  const hasCounts = countBySig(list);
+  const removedCounts = {};
+  Object.keys(hadCounts).forEach(function (s) {
+    const excess = hadCounts[s] - (hasCounts[s] || 0);
+    if (excess > 0) removedCounts[s] = excess;
+  });
+  const addedCounts = {};
+  Object.keys(hasCounts).forEach(function (s) {
+    const excess = hasCounts[s] - (hadCounts[s] || 0);
+    if (excess > 0) addedCounts[s] = excess;
+  });
+  const tpl = copy(state.plan.template[day] || []).filter(function (b) {
+    const s = sig(b);
+    if (removedCounts[s] > 0) { removedCounts[s] -= 1; return false; }
+    return true;
+  });
+  list.forEach(function (b) {
+    const s = sig(b);
+    if (addedCounts[s] > 0) { addedCounts[s] -= 1; tpl.push(Object.assign({}, b)); }
+  });
+  state.plan.template[day] = tpl.sort(byStart);
   state.plan.overrides[key] = list;
 }
 
@@ -156,6 +181,7 @@ function renderPlanner() {
     if (state.plan.overrides[dateKey(date)]) chip.textContent += " •";
     chip.addEventListener("click", function () {
       planDayIndex = position;
+      planDayManual = true;
       resetBlockForm();
       renderPlanner();
     });
@@ -267,6 +293,8 @@ $("copyDayBtn").addEventListener("click", function () {
   const before = snapshotPlan();
   chosen.forEach(function (dow) {
     state.plan.template[dow] = source.map(function (b) { return Object.assign({}, b); });
+    const pos = WEEK_ORDER.indexOf(dow);
+    if (pos >= 0) delete state.plan.overrides[dateKey(planDate(pos))];
   });
   commitPlan(before, "به " + faNum(chosen.length) + " روز کپی شد");
 });

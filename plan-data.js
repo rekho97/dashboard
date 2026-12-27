@@ -181,23 +181,33 @@ function normalizeExtras(raw, next) {
     next.settings.resumeNote = cleanText(src.resumeNote, 160);
     next.settings.title = cleanText(src.title, 60);
     if (Array.isArray(src.types)) {
+      const seenTypes = {};
       next.settings.types = src.types.filter(function (t) { return obj(t) && SAFE_ID.test(t.id); }).map(function (t) {
+        let id = t.id;
+        while (seenTypes[id]) id = newId("type");
+        seenTypes[id] = true;
         return {
-          id: t.id, name: cleanText(t.name, 30),
+          id: id, name: cleanText(t.name, 30),
           color: /^#[0-9a-fA-F]{6}$/.test(t.color) ? t.color : "", study: t.study === true
         };
       }).slice(0, 40);
     }
     if (Array.isArray(src.habits)) {
+      const seenHabits = {};
       next.settings.habits = src.habits.filter(function (h) {
         return obj(h) && SAFE_ID.test(h.id) && cleanText(h.label, 60);
       }).map(function (h) {
+        if (seenHabits[h.id]) return null; // کف تکراری با همان شناسه جداگانه معنا ندارد
+        seenHabits[h.id] = true;
+        let label = cleanText(h.label, 60);
+        // بلوک خواب برنامه نمونه ۲۳:۳۰ تا ۶:۰۰ است؛ نام قدیمی «۷ ساعته» با آن نمی‌خواند
+        if (h.id === "sleep" && label === "خواب ۷ ساعته") label = "خواب شبانه";
         return {
-          id: h.id, label: cleanText(h.label, 60), hint: cleanText(h.hint, 100),
+          id: h.id, label: label, hint: cleanText(h.hint, 100),
           target: Math.max(1, Math.min(7, Math.round(Number(h.target)) || 1)),
           redline: h.redline === true, unit: cleanText(h.unit, 12) || "بار"
         };
-      }).slice(0, 20);
+      }).filter(Boolean).slice(0, 20);
     }
     if (Array.isArray(src.offDays)) {
       next.settings.offDays = [0, 1, 2, 3, 4, 5, 6].filter(function (d) { return src.offDays.indexOf(d) !== -1; });
@@ -206,9 +216,15 @@ function normalizeExtras(raw, next) {
       next.settings.hiddenTasks = src.hiddenTasks.filter(function (id) { return SAFE_ID.test(id); }).slice(0, 100);
     }
     if (Array.isArray(src.topics)) {
+      const seenTopics = {};
       next.settings.topics = src.topics.filter(function (t) {
         return obj(t) && /^[A-Za-z0-9_-]+$/.test(t.id) && cleanText(t.name, 80);
-      }).map(function (t) { return { id: t.id, name: cleanText(t.name, 80) }; }).slice(0, 60);
+      }).map(function (t) {
+        let id = t.id;
+        while (seenTopics[id]) id = newId("topic");
+        seenTopics[id] = true;
+        return { id: id, name: cleanText(t.name, 80) };
+      }).slice(0, 60);
     }
     if (obj(src.targets)) {
       Object.keys(src.targets).forEach(function (k) {
@@ -248,12 +264,16 @@ function normalizeExtras(raw, next) {
   }
 
   if (Array.isArray(raw.backlog)) {
+    const seenBacklog = {};
     raw.backlog.forEach(function (item) {
       if (!obj(item)) return;
       const title = cleanText(item.title, 120);
       if (!title) return;
+      let backlogId = /^[A-Za-z0-9_-]+$/.test(item.id) ? item.id : newId("b");
+      while (seenBacklog[backlogId]) backlogId = newId("b");
+      seenBacklog[backlogId] = true;
       next.backlog.push({
-        id: /^[A-Za-z0-9_-]+$/.test(item.id) ? item.id : newId("b"),
+        id: backlogId,
         title: title,
         type: SAFE_ID.test(item.type) ? item.type : "other",
         desc: cleanText(item.desc, 300),
@@ -322,12 +342,16 @@ function normalizeExtras(raw, next) {
   }
 
   if (Array.isArray(raw.talks)) {
+    const seenTalks = {};
     raw.talks.forEach(function (item) {
       if (!obj(item)) return;
       const topic = cleanText(item.topic, 120);
       if (!topic) return;
+      let talkId = /^[A-Za-z0-9_-]+$/.test(item.id) ? item.id : newId("t");
+      while (seenTalks[talkId]) talkId = newId("t");
+      seenTalks[talkId] = true;
       next.talks.push({
-        id: /^[A-Za-z0-9_-]+$/.test(item.id) ? item.id : newId("t"),
+        id: talkId,
         topic: topic,
         status: ["open", "talking", "done"].indexOf(item.status) !== -1 ? item.status : "open",
         note: typeof item.note === "string" ? item.note.slice(0, 2000) : ""

@@ -189,6 +189,7 @@
         </div>
         <div id="logChecks" class="checks">
         </div>
+        <p id="autoLogHint" class="hint" hidden>تیک‌هایی که خودکار از ساعت مطالعه پر شده‌اند با تغییر ساعت مطالعه از تب «مطالعه» اصلاح می‌شوند.</p>
         <h3>انرژی</h3>
         <div class="segmented energy-row" id="energyRow" role="group" aria-label="سطح انرژی امروز">
           <button type="button" class="chip energy-btn" data-energy="1" aria-pressed="false" aria-label="انرژی ۱، خیلی خسته">۱<br><small>خیلی خسته</small></button>
@@ -234,7 +235,7 @@
       <ul id="planList" class="plan-list"></ul>
       <details class="settings">
         <summary>کپی این روز به روزهای دیگر</summary>
-        <p class="hint">برنامه هفتگی روزهای انتخاب‌شده با برنامه همین روز جایگزین می‌شود (قابل بازگرداندن).</p>
+        <p class="hint">برنامه هفتگی روزهای انتخاب‌شده جایگزین می‌شود و برنامه مخصوص همین هفته آن روزها هم برداشته می‌شود (قابل بازگرداندن).</p>
         <div id="copyDays" class="row wrap"></div>
         <button type="button" id="copyDayBtn" class="btn">کپی کن</button>
       </details>
@@ -450,6 +451,7 @@
         <div class="data-tools-head">
           <h3>پشتیبان‌گیری و مدیریت داده</h3>
           <span class="muted">«ادغام» ثبت‌های دو دستگاه را کنار هم می‌گذارد؛ «بازیابی» همه چیز را جایگزین می‌کند.</span>
+          <span id="storageEstimate" class="muted">فضای ذخیره: —</span>
         </div>
         <div class="row wrap">
           <button type="button" id="exportBtn" class="btn">خروجی پشتیبان (JSON)</button>

@@ -8,6 +8,7 @@ const DEVICE_KEY = "personal-os-device";
 const RECORD_GROUPS = [
   ["weeklyNotes"], ["work"], ["cfaTopics"],
   ["plan.template"], ["plan.overrides"], ["settings"], ["settings.targets"],
+  ["settings.names"], ["settings.show"],
   ["customTasks", true], ["backlog", true], ["talks", true]
 ];
 
@@ -49,7 +50,7 @@ function flatten(data) {
     }
     Object.keys(box).forEach(function (k) {
       // trackStart خودکار است و در ادغام جداگانه حساب می‌شود
-      if (path === "settings" && (k === "targets" || k === "trackStart")) return;
+      if (path === "settings" && (k === "targets" || k === "names" || k === "show" || k === "trackStart")) return;
       out[path + "|" + k] = box[k];
     });
   });
@@ -145,7 +146,11 @@ function mergeStates(mine, theirs) {
     }
     if (path === "studyParts") {
       const split = id.split("|");
-      if (value === undefined) return;
+      if (value === undefined) {
+        // حذف صریح سهم یک دستگاه هم رکورد است و باید اعمال شود
+        if (result.studyParts[split[0]]) delete result.studyParts[split[0]][split[1]];
+        return;
+      }
       if (!result.studyParts[split[0]]) result.studyParts[split[0]] = {};
       result.studyParts[split[0]][split[1]] = value;
       return;

@@ -8,6 +8,13 @@ const WORK_STATUS = {
 };
 
 let workMonth = null; // { year, month } شمسی
+let workMonthManual = false; // اگر کاربر در این نشست ماه را دستی عوض نکرده، بعد از نیمه‌شب به ماه جاری برگرد
+
+function syncWorkMonthToToday() {
+  if (workMonthManual) return;
+  const t = toJalali(new Date());
+  workMonth = { year: t.year, month: t.month };
+}
 
 function keyToDate(key) {
   const p = key.split("-").map(Number);
@@ -103,11 +110,11 @@ function renderMonth() {
   const today = dateKey();
   const total = { present: 0, leave: 0, sick: 0, mission: 0, holiday: 0, absent: 0,
     lateDays: 0, late: 0, early: 0, hourly: 0, short: 0, minutes: 0, missing: 0 };
-  const study = { cfa: 0, phd: 0, free: 0 };
+  const study = {}; // همه درس‌ها، از جمله سفارشی و حتی حذف‌شده‌ها
   const logged = [];
 
   days.forEach(function (key) {
-    Object.keys(study).forEach(function (k) { study[k] += (state.study[key] || {})[k] || 0; });
+    Object.keys(state.study[key] || {}).forEach(function (k) { study[k] = (study[k] || 0) + ((state.study[key] || {})[k] || 0); });
     const entry = state.work[key];
     if (!entry) {
       // روزهای پیش از شروع ثبت و روزهای آینده «ثبت‌نشده» حساب نمی‌شوند
@@ -139,8 +146,14 @@ function renderMonth() {
   if (total.early) extra.push("خروج زودتر: " + durationText(total.early));
   if (total.missing) extra.push("روز کاری ثبت‌نشده: " + faNum(total.missing));
   $("monthExtra").textContent = extra.join(" • ");
-  $("monthStudy").textContent = fillNames("مطالعه در این ماه — {main}: ") + hoursText(study.cfa) +
-    fillNames(" • {second}: ") + hoursText(study.phd) + " • آزاد: " + hoursText(study.free);
+  let studyText = fillNames("مطالعه در این ماه — {main}: ") + hoursText(study.cfa || 0) +
+    fillNames(" • {second}: ") + hoursText(study.phd || 0) + " • آزاد: " + hoursText(study.free || 0);
+  Object.keys(study).filter(function (k) {
+    return ["cfa", "phd", "free"].indexOf(k) === -1 && study[k] > 0;
+  }).sort().forEach(function (k) {
+    studyText += " • " + (STUDY_SUBJECTS[k] || k) + ": " + hoursText(study[k]);
+  });
+  $("monthStudy").textContent = studyText;
 
   const list = $("workList");
   list.innerHTML = "";
@@ -300,6 +313,7 @@ $("workForm").addEventListener("submit", function (event) {
   }
   const t = toJalali(keyToDate(key));
   workMonth = { year: t.year, month: t.month };
+  workMonthManual = true;
   saveWork(key, {
     status: status, inMin: inMin, outMin: outMin,
     leaveMin: present ? Math.max(0, Math.min(1440, Math.round(Number($("workLeave").value) || 0))) : 0,
@@ -318,6 +332,7 @@ $("workDelete").addEventListener("click", function () {
 });
 document.querySelectorAll("[data-month]").forEach(function (btn) {
   btn.addEventListener("click", function () {
+    workMonthManual = true;
     let month = workMonth.month + Number(btn.getAttribute("data-month"));
     let year = workMonth.year;
     if (month < 1) { month = 12; year -= 1; }

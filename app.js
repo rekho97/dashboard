@@ -28,7 +28,7 @@ const defaultTasks = [
 
 /* کف‌های پیش‌فرض؛ کاربر می‌تواند همه را ویرایش، حذف یا اضافه کند */
 const DEFAULT_HABITS = [
-  { id: "sleep", label: "خواب ۷ ساعته", target: 5, unit: "شب", redline: false, hint: "حداقل ۵ شب از ۷ شب" },
+  { id: "sleep", label: "خواب شبانه", target: 5, unit: "شب", redline: false, hint: "حداقل ۵ شب از ۷ شب" },
   { id: "phdDeep", label: "بلوک عمیق {second}", target: 1, unit: "بلوک", redline: false, hint: "جمعه صبح" },
   { id: "cfa", label: "جلسه {main}", target: 3, unit: "جلسه", redline: false, hint: "اولویت اول درس؛ همراه تمرین" },
   { id: "sport", label: "جلسه ورزش", target: 3, unit: "جلسه", redline: true, hint: "خط قرمز" },
@@ -137,6 +137,9 @@ const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 let memoryState = null;
 let storageOk = true;
+let lastStorageRaw = null;
+let skipPreSaveMerge = false;
+let persistentStorageRequested = false;
 let corruptDataDetected = false;
 let corruptBackupRaw = null;
 let storageWarningDefaultText = null;
@@ -278,6 +281,7 @@ function preserveCorruptRaw(raw) {
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
+    lastStorageRaw = raw;
     if (!raw) return defaultState();
     let parsed;
     try {
@@ -326,13 +330,86 @@ function updateStorageWarning() {
 function save() {
   stampChanges(state);
   memoryState = state;
+  let serialized = JSON.stringify(state);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (!skipPreSaveMerge) {
+      // اگر تب دیگری از آخرین خواندن/نوشتن ما چیزی ذخیره کرده، قبل از نوشتن ادغامش کن تا lost-update نشود
+      const rawNow = localStorage.getItem(STORAGE_KEY);
+      if (rawNow && rawNow !== lastStorageRaw) {
+        try {
+          const remote = normalizeState(JSON.parse(rawNow));
+          state = normalizeState(mergeStates(remote, state));
+          memoryState = state;
+          rememberState(state);
+          serialized = JSON.stringify(state);
+        } catch (e) {}
+      }
+    }
+    localStorage.setItem(STORAGE_KEY, serialized);
+    lastStorageRaw = serialized;
     storageOk = true;
   } catch (e) {
     storageOk = false;
   }
   updateStorageWarning();
+  requestPersistentStorageSoon();
+}
+
+function currentDataStats() {
+  const dailyCount = Object.keys(state.daily || {}).length;
+  const studyCount = Object.keys(state.study || {}).length;
+  const workCount = Object.keys(state.work || {}).length;
+  return {
+    records: dailyCount + studyCount + workCount + (state.customTasks || []).length,
+    bytes: JSON.stringify(state).length
+  };
+}
+
+function markExported() {
+  try {
+    localStorage.setItem("personal-os-last-export", String(Date.now()));
+    localStorage.setItem("personal-os-last-export-stats", JSON.stringify(currentDataStats()));
+  } catch (e) {}
+  if (typeof renderBackupReminder === "function") renderBackupReminder();
+  updateStorageEstimate();
+}
+
+function requestPersistentStorageSoon() {
+  if (persistentStorageRequested || !storageOk) return;
+  let meaningful = false;
+  try { meaningful = hasUserChanges(state); } catch (e) {}
+  if (!meaningful) return;
+  persistentStorageRequested = true;
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      const p = navigator.storage.persist();
+      if (p && p.catch) p.catch(function () {});
+    }
+  } catch (e) {}
+  updateStorageEstimate();
+}
+
+function updateStorageEstimate() {
+  const el = document.getElementById("storageEstimate");
+  if (!el) return;
+  try {
+    if (!navigator.storage || !navigator.storage.estimate) {
+      el.textContent = "برآورد فضای ذخیره در این مرورگر در دسترس نیست.";
+      return;
+    }
+    navigator.storage.estimate().then(function (est) {
+      const usage = Number(est && est.usage) || 0;
+      const quota = Number(est && est.quota) || 0;
+      if (!quota) {
+        el.textContent = "برآورد فضای ذخیره در دسترس نیست.";
+        return;
+      }
+      const mb = function (v) { return toFaDigits((v / 1048576).toFixed(1)).replace(".", "٫"); };
+      el.textContent = "فضای ذخیره مرورگر: حدود " + mb(usage) + " مگابایت از " + mb(quota) + " مگابایت";
+    }).catch(function () {
+      el.textContent = "برآورد فضای ذخیره در دسترس نیست.";
+    });
+  } catch (e) {}
 }
 
 let state = loadState();
@@ -721,19 +798,24 @@ function renderDailyLog() {
   const log = state.daily[key] || {};
   const checks = document.getElementById("logChecks");
   checks.innerHTML = "";
+  let anyAuto = false;
   activeHabits().forEach(function (h) {
     const auto = studiedEnough(key, h.id);
+    if (auto) anyAuto = true;
     const label = makeEl("label");
     const input = makeEl("input");
     input.type = "checkbox";
     input.setAttribute("data-log", h.id);
     input.checked = auto || !!log[h.id];
     input.disabled = auto;
+    if (auto) input.setAttribute("aria-describedby", "autoLogHint");
     label.title = auto ? "از ساعت مطالعه ثبت شده است" : "";
     label.appendChild(input);
     label.appendChild(document.createTextNode(" " + h.label));
     checks.appendChild(label);
   });
+  const autoHint = document.getElementById("autoLogHint");
+  if (autoHint) autoHint.hidden = !anyAuto;
   document.querySelectorAll("[data-log-day]").forEach(function (btn) {
     const active = Number(btn.getAttribute("data-log-day")) === logDayOffset;
     btn.classList.toggle("active", active);
@@ -1241,13 +1323,62 @@ let timerInterval = null;
 let timerRunning = false;
 let audioCtx = null;
 let timerLoggedSec = 0; // بخشی از این تایمر که قبلاً در ساعت مطالعه نشسته است
+let timerSegmentSubject = ""; // درس سگمنت جاری؛ وسط اجرا با تغییر select عوض نمی‌شود
+let timerSegmentStartAt = 0;
+let timerSegmentStartKey = "";
+let timerSegmentStartElapsedSec = 0;
+let lastLoggedEntries = []; // دقیقه‌های ثبت‌شده در آخرین توقف، برای «ثبت نشود» دقیق
+
+function segmentDate() {
+  const p = String(timerSegmentStartKey || "").split("-").map(Number);
+  if (p.length === 3 && p.every(Number.isFinite)) return new Date(p[0], p[1] - 1, p[2]);
+  return new Date(timerSegmentStartAt || Date.now());
+}
+
+function nextMidnightMs(ms) {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+}
+
+function beginTimerSegment() {
+  timerSegmentSubject = document.getElementById("timerSubject").value || "";
+  timerSegmentStartAt = Date.now();
+  timerSegmentStartKey = dateKey(new Date(timerSegmentStartAt));
+  timerSegmentStartElapsedSec = Math.max(0, timerTotalSec - timerRemainingSec);
+}
 
 function logElapsed(remaining) {
-  const minutes = Math.floor((timerTotalSec - remaining - timerLoggedSec) / 60);
-  const subject = document.getElementById("timerSubject").value;
-  if (minutes < 1 || !subject) return;
-  timerLoggedSec += minutes * 60;
-  addStudy(subject, minutes);
+  lastLoggedEntries = [];
+  if (!timerSegmentSubject) return;
+  let guard = 0;
+  while (guard++ < 5) {
+    const elapsedSec = timerTotalSec - remaining;
+    const unloggedSec = elapsedSec - timerLoggedSec;
+    if (unloggedSec < 60) return;
+    const segStartMs = timerSegmentStartAt || Date.now();
+    const boundaryMs = nextMidnightMs(segStartMs);
+    const boundaryElapsedSec = timerSegmentStartElapsedSec + Math.max(0, Math.floor((boundaryMs - segStartMs) / 1000));
+    if (elapsedSec > boundaryElapsedSec && boundaryElapsedSec > timerLoggedSec) {
+      const beforeMinutes = Math.floor((boundaryElapsedSec - timerLoggedSec) / 60);
+      if (beforeMinutes >= 1) {
+        const date = segmentDate();
+        timerLoggedSec += beforeMinutes * 60;
+        lastLoggedEntries.push({ subject: timerSegmentSubject, minutes: beforeMinutes, date: new Date(date.getTime()) });
+        addStudy(timerSegmentSubject, beforeMinutes, date);
+      }
+      timerSegmentStartAt = boundaryMs;
+      timerSegmentStartKey = dateKey(new Date(boundaryMs));
+      timerSegmentStartElapsedSec = boundaryElapsedSec;
+      continue;
+    }
+    const minutes = Math.floor(unloggedSec / 60);
+    if (minutes < 1) return;
+    const date = segmentDate();
+    timerLoggedSec += minutes * 60;
+    lastLoggedEntries.push({ subject: timerSegmentSubject, minutes: minutes, date: new Date(date.getTime()) });
+    addStudy(timerSegmentSubject, minutes, date);
+    return;
+  }
 }
 
 function fmtTimer(sec) {
@@ -1276,6 +1407,10 @@ function persistTimer() {
       running: timerRunning,
       subject: document.getElementById("timerSubject").value,
       loggedSec: timerLoggedSec,
+      segmentSubject: timerSegmentSubject,
+      segmentStartAt: timerSegmentStartAt,
+      segmentStartKey: timerSegmentStartKey,
+      segmentStartElapsedSec: timerSegmentStartElapsedSec,
       status: document.getElementById("timerStatus").textContent
     }));
   } catch (e) {}
@@ -1307,6 +1442,7 @@ function renderTimer() {
 function stopTimer(statusText) {
   if (timerInterval) clearInterval(timerInterval);
   timerInterval = null;
+  lastLoggedEntries = [];
   if (timerRunning) {
     timerRemainingSec = computeRemaining();
     logElapsed(timerRemainingSec);
@@ -1387,7 +1523,8 @@ function tickTimer() {
     beep();
     showToast("تایمر تمام شد");
     notifyTimerFinished();
-    document.getElementById("resumeNote").focus();
+    const activeEl = document.activeElement;
+    if (!activeEl || activeEl === document.body || activeEl.id === "timerToggle") document.getElementById("resumeNote").focus();
   }
 }
 
@@ -1398,6 +1535,7 @@ function startTimer() {
   }
   unlockAudio();
   requestTimerNotificationPermission();
+  beginTimerSegment();
   timerEndAt = Date.now() + timerRemainingSec * 1000;
   timerRunning = true;
   setTimerStatus("در حال انجام…");
@@ -1408,22 +1546,23 @@ function startTimer() {
 }
 
 /* توقف تایمر در حال اجرا زمانش را ثبت می‌کند؛ این پیام اجازه می‌دهد پسش بگیری */
-function offerDiscard(loggedBefore, subject) {
-  const added = Math.round((timerLoggedSec - loggedBefore) / 60);
+function offerDiscard(entries) {
+  const list = (entries || []).slice();
+  const added = list.reduce(function (sum, e) { return sum + e.minutes; }, 0);
   if (added < 1) return;
   showToast(faNum(added) + " دقیقه ثبت شد", false, {
     label: "ثبت نشود",
-    onClick: function () { addStudy(subject, -added); }
+    onClick: function () {
+      list.forEach(function (e) { addStudy(e.subject, -e.minutes, new Date(e.date.getTime())); });
+    }
   });
 }
 
 function setTimerPreset(min, statusText) {
   const minutes = Number(min);
-  const loggedBefore = timerLoggedSec;
-  const subject = document.getElementById("timerSubject").value;
   stopTimer(typeof statusText === "string" ? statusText : "تنظیم شد: " + faNum(minutes) + " دقیقه");
   timerTotalSec = minutes * 60;
-  offerDiscard(loggedBefore, subject);
+  offerDiscard(lastLoggedEntries);
   timerRemainingSec = timerTotalSec;
   timerLoggedSec = 0;
   document.querySelectorAll(".timer-preset").forEach(function (b) {
@@ -1455,12 +1594,20 @@ function restoreTimerState() {
   timerTotalSec = total;
   document.getElementById("timerSubject").value = saved.subject === undefined ? "cfa" : saved.subject;
   timerLoggedSec = Math.max(0, Number(saved.loggedSec) || 0);
+  timerSegmentSubject = saved.segmentSubject !== undefined ? saved.segmentSubject : saved.subject || "";
+  timerSegmentStartAt = Number(saved.segmentStartAt) || 0;
+  timerSegmentStartKey = typeof saved.segmentStartKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(saved.segmentStartKey) ? saved.segmentStartKey : "";
+  timerSegmentStartElapsedSec = Math.max(0, Number(saved.segmentStartElapsedSec) || 0);
+  if (!timerSegmentStartAt && saved.running && Number(saved.endAt) > 0) {
+    timerSegmentStartAt = Math.max(0, Number(saved.endAt) - total * 1000);
+  }
+  if (!timerSegmentStartKey) timerSegmentStartKey = dateKey(new Date(timerSegmentStartAt || Date.now()));
   if (saved.running && Number(saved.endAt) > 0) {
     timerEndAt = Number(saved.endAt);
     timerRemainingSec = computeRemaining();
     if (timerRemainingSec <= 0) {
-      // تایمر وقتی صفحه بسته بود تمام شده است
-      addStudy(saved.subject, Math.floor((total - timerLoggedSec) / 60), new Date(Number(saved.endAt)));
+      // تایمر وقتی صفحه بسته بود تمام شده است؛ با همان سگمنت قفل‌شده و split نیمه‌شب ثبتش کن
+      logElapsed(0);
       timerRunning = false;
       timerEndAt = 0;
       timerRemainingSec = 0;
@@ -1493,6 +1640,11 @@ document.querySelectorAll(".timer-preset").forEach(function (btn) {
   btn.addEventListener("click", function () {
     setTimerPreset(btn.getAttribute("data-min"), "تنظیم شد: " + btn.textContent);
   });
+});
+
+// تغییر درس وسط اجرا فقط برای سگمنت بعدی ذخیره می‌شود؛ سگمنت جاری قفل است
+document.getElementById("timerSubject").addEventListener("change", function () {
+  persistTimer();
 });
 
 function applyCustomTimer() {
@@ -1529,10 +1681,8 @@ document.getElementById("timerToggle").addEventListener("click", function () {
 });
 
 document.getElementById("timerReset").addEventListener("click", function () {
-  const loggedBefore = timerLoggedSec;
-  const subject = document.getElementById("timerSubject").value;
   stopTimer("تنظیم مجدد شد");
-  offerDiscard(loggedBefore, subject);
+  offerDiscard(lastLoggedEntries);
   timerRemainingSec = timerTotalSec;
   timerLoggedSec = 0;
   renderTimer();
@@ -1605,8 +1755,7 @@ document.getElementById("exportBtn").addEventListener("click", function () {
   a.click();
   a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
-  try { localStorage.setItem("personal-os-last-export", String(Date.now())); } catch (e) {}
-  if (typeof renderBackupReminder === "function") renderBackupReminder();
+  markExported();
   showToast("فایل پشتیبان دانلود شد");
 });
 
@@ -1634,7 +1783,8 @@ document.getElementById("undoImportBtn").addEventListener("click", function () {
 /* «فرستادن» فقط جایی که مرورگر اشتراک‌گذاری فایل دارد؛ فایل متنی است چون JSON را قبول نمی‌کنند */
 function backupTextFile() {
   const payload = { app: "personal-os-dashboard", exportVersion: 1, exportedAt: new Date().toISOString(), data: state };
-  return new File([JSON.stringify(payload)], "personal-os-backup-" + dateKey() + ".txt", { type: "text/plain" });
+  const t = toJalali(new Date());
+  return new File([JSON.stringify(payload)], "personal-os-backup-" + t.year + "-" + pad2(t.month) + "-" + pad2(t.day) + ".txt", { type: "text/plain" });
 }
 
 (function () {
@@ -1643,8 +1793,7 @@ function backupTextFile() {
   btn.hidden = false;
   btn.addEventListener("click", function () {
     navigator.share({ files: [backupTextFile()] }).then(function () {
-      try { localStorage.setItem("personal-os-last-export", String(Date.now())); } catch (e) {}
-      if (typeof renderBackupReminder === "function") renderBackupReminder();
+      markExported();
     }).catch(function () {});
   });
 })();
@@ -1662,6 +1811,21 @@ function applyImport(data, message, stampFrom) {
   renderUndoImport();
 }
 
+function mergePreview(incoming) {
+  const merged = normalizeState(mergeStates(state, incoming));
+  const before = fingerprints(state);
+  const after = fingerprints(merged);
+  let changed = 0, added = 0, removed = 0;
+  Object.keys(before).forEach(function (k) {
+    if (!(k in after)) removed += 1;
+    else if (before[k] !== after[k]) changed += 1;
+  });
+  Object.keys(after).forEach(function (k) {
+    if (!(k in before)) added += 1;
+  });
+  return { total: changed + added + removed, changed: changed, added: added, removed: removed };
+}
+
 function mergeBackup(incoming) {
   applyImport(normalizeState(mergeStates(state, incoming)), "داده دو دستگاه ادغام شد");
 }
@@ -1671,7 +1835,8 @@ function applyRestoredState(restored, undo, message, stampFrom) {
   // بازیابی روی دستگاهی که تغییر داشته، خودش «تغییر تازه» است تا ادغام بعدی آن را برنگرداند
   rememberState(stampFrom || state);
   memoryState = state;
-  save();
+  skipPreSaveMerge = true;
+  try { save(); } finally { skipPreSaveMerge = false; }
   applyNames();
   renderUndoImport();
   activeDayKey = dateKey();
@@ -1719,6 +1884,11 @@ restoreInput.addEventListener("change", function () {
       showToast("فایل انتخاب‌شده JSON معتبر نیست.", true);
       return;
     }
+    const exportVersion = parsed && typeof parsed === "object" ? parsed.exportVersion : undefined;
+    if (typeof exportVersion === "number" && exportVersion > 1) {
+      showToast("نسخه فایل پشتیبان (" + faNum(exportVersion) + ") از نسخه پشتیبانی‌شده جدیدتر است؛ اول داشبورد را به‌روز کن.", true);
+      return;
+    }
     const raw = extractBackupState(parsed);
     if (!raw) {
       showToast("ساختار فایل پشتیبان با این داشبورد سازگار نیست.", true);
@@ -1726,6 +1896,17 @@ restoreInput.addEventListener("change", function () {
     }
     const restored = normalizeState(raw);
     if (importMode === "merge") {
+      const preview = mergePreview(restored);
+      if (!preview.total) {
+        showToast("ادغام تغییری ایجاد نمی‌کند؛ داده این دستگاه با فایل یکی است.");
+        return;
+      }
+      const okMerge = window.confirm(
+        "با ادغام این فایل، " + faNum(preview.total) + " رکورد تغییر می‌کند (" +
+        faNum(preview.added) + " افزوده، " + faNum(preview.changed) + " جایگزین با تغییر تازه‌تر، " +
+        faNum(preview.removed) + " حذف).\nادامه بدهم؟ وضعیت فعلی قبل از ادغام قابل برگرداندن است."
+      );
+      if (!okMerge) return;
       mergeBackup(restored);
       return;
     }
@@ -1894,6 +2075,8 @@ function refreshAll() {
 }
 
 function onDayChanged() {
+  if (typeof syncPlanDayToToday === "function") syncPlanDayToToday();
+  if (typeof syncWorkMonthToToday === "function") syncWorkMonthToToday();
   renderExtras();
   if (typeof renderUpgrade === "function") renderUpgrade();
   renderDailyLog();
@@ -1936,6 +2119,8 @@ window.addEventListener("focus", function () {
 /* ---------- اجرا ---------- */
 storageOk = detectStorage();
 updateStorageWarning();
+updateStorageEstimate();
+requestPersistentStorageSoon();
 updateThemeToggle();
 applyNames();
 restoreTimerState();

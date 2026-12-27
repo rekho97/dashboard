@@ -1,6 +1,5 @@
 @font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 *, *::before, *::after { font-feature-settings: "ss01" !important; }
-/* ---------- فونت محلی: Peyda (نسخه FaNum با اعداد فارسی) ---------- */
 :root {
   color-scheme: light;
   --font: "Vazirmatn", "Segoe UI", Tahoma, Arial, sans-serif;
@@ -448,7 +447,6 @@ button, input, select, textarea { font-family: inherit; }
 .timer-hint { text-align: center; margin-top: 10px; }
 .center-row { justify-content: center; }
 
-/* اعداد جدولی با Peyda تا ساعت‌ها و مقادیر عددی هنگام تغییر بلرزند */
 .pill, .now-range, .schedule .time, .floor-value, .kpi-value,
 .day-progress-head strong, .report-row-head strong, .trend-val {
   font-variant-numeric: tabular-nums;
@@ -1320,4 +1318,10 @@ a.theme-btn { text-decoration: none; }
 @media (max-width: 700px) {
   .theme-btn, .settings summary, .check-line { min-height: 44px; }
   .settings summary { line-height: 44px; }
+}
+
+/* ورودی‌های گفتگو و شخصی‌سازی روی موبایل هم ۱۶px شوند تا iOS زوم نکند */
+@media (max-width: 600px) {
+  .talk .talk-note, .edit-rows input[type="text"], .edit-rows input[type="number"] { font-size: 16px; }
+  .task-delete { min-height: 44px; }
 }

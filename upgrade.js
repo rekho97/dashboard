@@ -85,8 +85,18 @@ function renderBackupReminder() {
   try { last = Number(localStorage.getItem(LAST_EXPORT_KEY)) || 0; } catch (e) {}
   const hasData = Object.keys(state.study).length + Object.keys(state.work).length + Object.keys(state.daily).length > 1;
   const days = Math.floor((Date.now() - last) / 86400000);
-  $("backupReminder").hidden = !hasData || (last > 0 && days < 7);
-  $("backupText").textContent = last ? faNum(days) + " روز است پشتیبان نگرفته‌ای." : "هنوز پشتیبان نگرفته‌ای.";
+  let exported = { records: 0, bytes: 0 };
+  try { exported = JSON.parse(localStorage.getItem("personal-os-last-export-stats") || "{}") || exported; } catch (e) {}
+  const current = typeof currentDataStats === "function" ? currentDataStats() : { records: 0, bytes: 0 };
+  const newRecords = Math.max(0, current.records - (Number(exported.records) || 0));
+  const grewALot = exported.bytes > 0 && current.bytes > exported.bytes + 5000;
+  const stale = !last || days >= 7 || newRecords >= 3 || grewALot;
+  $("backupReminder").hidden = !hasData || !stale;
+  $("backupText").textContent = !last
+    ? "هنوز پشتیبان نگرفته‌ای؛ " + faNum(current.records) + " رکورد ثبت شده است."
+    : newRecords >= 3
+      ? "از آخرین پشتیبان " + faNum(newRecords) + " رکورد تازه ثبت شده است."
+      : faNum(days) + " روز است پشتیبان نگرفته‌ای.";
 }
 
 function renderResume() {
@@ -131,9 +141,9 @@ $("blankPlanBtn").addEventListener("click", function () {
   });
 });
 
-/* شروع از صفر یا نمونه، «تغییر کاربر» نیست و زمان تغییر نمی‌گیرد */
+/* شروع از صفر یا برگرداندن نمونه اقدام صریح کاربر است و باید stamp بگیرد
+   تا هنگام ادغام، برنامه قدیمی دستگاه دیگر جای خالی/نمونه تازه را نگیرد */
 function applyPlanQuietly() {
-  rememberState(state);
   save();
   renderSchedule();
   renderPlanner();
@@ -183,7 +193,6 @@ document.querySelectorAll("[data-start]").forEach(function (btn) {
       showToast("یک تایمر در حال اجراست.", true);
       return;
     }
-    $("timerSubject").value = "cfa";
     setTimerPreset(Number(btn.getAttribute("data-start")));
     startTimer();
     $("timerDisplay").scrollIntoView({ behavior: "smooth", block: "center" });

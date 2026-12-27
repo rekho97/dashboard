@@ -93,7 +93,13 @@ function renderTypeRows() {
         customChanged();
       }));
       li.appendChild(smallButton("حذف", function () {
-        if (!window.confirm("نوع «" + BLOCK_TYPES[id] + "» حذف شود؟ بلوک‌های آن «سایر» نشان داده می‌شوند.")) return;
+        const recordedMinutes = Object.keys(state.study).reduce(function (sum, day) {
+          return sum + (((state.study[day] || {})[id]) || 0);
+        }, 0);
+        const studyWarn = recordedMinutes > 0
+          ? "\n" + faNum(recordedMinutes) + " دقیقه مطالعه برای این نوع ثبت شده و بعد از حذف در فهرست درس‌ها دیده نمی‌شود (در گزارش ماه با شناسه نوع می‌ماند)."
+          : "";
+        if (!window.confirm("نوع «" + BLOCK_TYPES[id] + "» حذف شود؟ بلوک‌های آن «سایر» نشان داده می‌شوند." + studyWarn)) return;
         const before = state.settings.types.slice();
         state.settings.types = state.settings.types.filter(function (t) { return t.id !== id; });
         customChanged();
@@ -132,7 +138,13 @@ function renderHabitRows() {
     target.min = "1";
     target.max = "7";
     li.appendChild(target);
-    li.appendChild(makeEl("span", "hint", "بار در هفته"));
+    const unit = editInput("text", h.unit, "واحد", function (value) {
+      const text = cleanText(value, 12);
+      if (text) change("unit", text);
+      else renderHabitRows();
+    });
+    unit.maxLength = 12;
+    li.appendChild(unit);
     li.appendChild(editCheck("خط قرمز", h.redline, function (on) { change("redline", on); }));
     li.appendChild(smallButton("حذف", function () {
       if (!window.confirm("«" + fillNames(h.label) + "» از کف‌ها و لاگ روزانه حذف شود؟")) return;
